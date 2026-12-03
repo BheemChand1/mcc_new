@@ -94,6 +94,7 @@ if (!empty($search)) {
     $stmt->execute(['station_id' => $stationId]);
 }
 $employees = $stmt->fetchAll();
+$showPhotoColumn = (int) $stationId !== 1;
 
 // Fetch active custom fields for this specific station
 $cfStmt = $pdo->prepare("
@@ -267,7 +268,9 @@ include 'sidebar.php';
                     <thead>
                         <tr style="text-align:center; vertical-align:middle;">
                             <th style="width: 50px;">#</th>
-                            <th style="width: 60px;">Photo</th>
+                            <?php if ($showPhotoColumn): ?>
+                                <th style="width: 60px;">Photo</th>
+                            <?php endif; ?>
                             <th>Employee ID</th>
                             <th>Name</th>
                             <th>Designation</th>
@@ -286,7 +289,9 @@ include 'sidebar.php';
                             ?>
                             <tr style="text-align:center; vertical-align:middle;">
                                 <td><?= $index + 1 ?></td>
-                                <td><img src="<?= htmlspecialchars($photoSrc) ?>" class="emp-photo" alt="Photo" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover;"></td>
+                                <?php if ($showPhotoColumn): ?>
+                                    <td><img src="<?= htmlspecialchars($photoSrc) ?>" class="emp-photo" alt="Photo" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover;"></td>
+                                <?php endif; ?>
                                 <td class="fw-bold"><?= htmlspecialchars($emp['employee_id']) ?></td>
                                 <td style="font-weight: 700; color: #1987C6; text-align: left;"><?= htmlspecialchars($emp['full_name']) ?></td>
                                 <td><span class="badge bg-secondary-subtle text-secondary px-2 py-1"><?= htmlspecialchars($emp['designation']) ?></span></td>
