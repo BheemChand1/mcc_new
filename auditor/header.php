@@ -388,6 +388,16 @@ if (isset($page_report_mapping[$currentPage])) {
       opacity: 0.95 !important;
     }
 
+    /* Auditor reports are view-only: hide print and edit controls globally. */
+    .btn-print,
+    .btn-filter-print,
+    [onclick*="window.print"],
+    a[href*="edit="],
+    a[title*="Edit"],
+    button[title*="Edit"] {
+      display: none !important;
+    }
+
     /* Force remove inner vertical scrollbars globally */
     html,
     body {
