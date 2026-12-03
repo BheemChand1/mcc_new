@@ -60,6 +60,32 @@
         }
     });
 
+    // Auditor print and screen-capture protection.
+    (function () {
+        window.print = function () {
+            alert('Security Notice: Printing is strictly disabled for Auditor accounts.');
+            return false;
+        };
+        const guard = document.getElementById('auditor-screen-guard');
+        const lock = () => guard && guard.classList.add('active');
+        const unlock = () => guard && guard.classList.remove('active');
+        window.addEventListener('blur', lock);
+        window.addEventListener('focus', unlock);
+        document.addEventListener('visibilitychange', () => document.hidden ? lock() : unlock());
+        window.addEventListener('keydown', function (e) {
+            if (e.key === 'PrintScreen' || e.keyCode === 44) {
+                e.preventDefault(); lock();
+                if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText('');
+                setTimeout(unlock, 2000);
+            }
+            if ((e.ctrlKey || e.metaKey) && ['p', 's', 'u'].includes(e.key.toLowerCase())) { e.preventDefault(); }
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); lock(); }
+            if (e.keyCode === 123) e.preventDefault();
+        }, true);
+        document.addEventListener('contextmenu', e => e.preventDefault());
+        document.addEventListener('dragstart', e => e.preventDefault());
+    })();
+
     // Auto-active Sidebar Links
     document.addEventListener("DOMContentLoaded", function() {
         const currentPath = window.location.pathname.split("/").pop();

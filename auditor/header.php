@@ -542,10 +542,42 @@ if (isset($page_report_mapping[$currentPage])) {
       color: #38bdf8;
       font-size: 0.95rem;
     }
+
+    /* Auditor confidentiality protection: block printing and screen capture. */
+    body.auditor-protected {
+      -webkit-user-select: none !important;
+      user-select: none !important;
+    }
+    body.auditor-protected img,
+    body.auditor-protected table,
+    body.auditor-protected canvas {
+      -webkit-user-drag: none !important;
+      user-drag: none !important;
+    }
+    .auditor-screen-guard {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 15, 29, .97);
+      color: #fff;
+      text-align: center;
+    }
+    .auditor-screen-guard.active { display: flex !important; }
+    .auditor-screen-guard > div { max-width: 480px; padding: 36px 48px; background: #1e293b; border: 1px solid #334155; border-radius: 16px; }
+    @media print {
+      body.auditor-protected * { display: none !important; visibility: hidden !important; }
+      body.auditor-protected::before { content: 'ACCESS RESTRICTED: Printing is disabled.'; display: block !important; visibility: visible !important; position: fixed; inset: 35vh 0 auto; text-align: center; font-size: 22pt; font-weight: 800; color: #dc2626; }
+    }
   </style>
 </head>
 
-<body class="layout-fixed sidebar-expand-lg">
+<body class="layout-fixed sidebar-expand-lg auditor-protected">
+  <div id="auditor-screen-guard" class="auditor-screen-guard">
+    <div><div style="font-size: 48px; color: #ef4444;">&#128274;</div><h3>Confidential Content Protected</h3><p>Screen capture and unauthorized recording are disabled. Return to this window to resume.</p></div>
+  </div>
   <div class="app-wrapper">
 
     <nav class="app-header navbar navbar-expand" data-bs-theme="dark">
