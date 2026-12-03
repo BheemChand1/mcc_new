@@ -291,12 +291,11 @@ function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName
                   <th>Employee ID</th>
                   <th>Login Date &amp; Time</th>
                   <th>Logout Date &amp; Time</th>
-                  <th>Total Shift Hours</th>
                 </tr>
               </thead>
               <tbody>
                 <?php if (empty($sheetRows)): ?>
-                  <tr><td colspan="6" class="empty-data-row">No attendance records found for <?= htmlspecialchars($emptyCategoryName) ?> on <?= $sheetDateDisplay ?>.</td></tr>
+                  <tr><td colspan="5" class="empty-data-row">No attendance records found for <?= htmlspecialchars($emptyCategoryName) ?> on <?= $sheetDateDisplay ?>.</td></tr>
                 <?php else: ?>
                   <?php 
                   $serial = 1;
@@ -304,10 +303,10 @@ function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName
                       $shiftRows = array_filter($sheetRows, function($r) use ($s) { return $r['shift'] === $s; });
                   ?>
                     <tr class="shift-row">
-                      <td colspan="6"><?= $shiftLabels[$s] ?> &mdash; (<?= count($shiftRows) ?> Present)</td>
+                      <td colspan="5"><?= $shiftLabels[$s] ?> &mdash; (<?= count($shiftRows) ?> Present)</td>
                     </tr>
                     <?php if (empty($shiftRows)): ?>
-                      <tr><td colspan="6" style="color:#888; font-style:italic;">No records for Shift <?= $s ?></td></tr>
+                      <tr><td colspan="5" style="color:#888; font-style:italic;">No records for Shift <?= $s ?></td></tr>
                     <?php else: ?>
                       <?php foreach ($shiftRows as $row): ?>
                         <tr>
@@ -316,7 +315,6 @@ function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName
                           <td><?= htmlspecialchars($row['employee_code']) ?></td>
                           <td><?= htmlspecialchars($row['login']) ?></td>
                           <td><?= htmlspecialchars($row['logout']) ?></td>
-                          <td><?= htmlspecialchars($row['hours']) ?></td>
                         </tr>
                       <?php endforeach; ?>
                     <?php endif; ?>
