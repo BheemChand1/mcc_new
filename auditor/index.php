@@ -549,7 +549,7 @@ include 'sidebar.php';
                   <th class="py-2">Module / Sheet Type</th>
                   <th class="py-2">Token / Train No</th>
                   <th class="py-2 text-center">CDO Status</th>
-                  <th class="py-2 text-end pe-3" style="width: 180px;">Actions</th>
+                  <th class="py-2 text-end pe-3" style="width: 100px;">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -591,9 +591,6 @@ include 'sidebar.php';
                       <div class="d-inline-flex gap-2">
                         <a href="<?= htmlspecialchars($sheet['view_url']) ?>" class="btn btn-xs btn-outline-info px-2 py-1 fw-semibold" style="font-size: 11px; border-color: #38bdf8; color: #38bdf8;" title="View Sheet">
                           <i class="bi bi-eye me-1"></i>View
-                        </a>
-                        <a href="<?= htmlspecialchars($sheet['view_url']) ?>&edit=<?= urlencode($sheet['token_id']) ?>" class="btn btn-xs px-2 py-1 fw-bold text-dark" style="font-size: 11px; background-color: #fbbf24; color: #000000 !important; border: 1px solid #f59e0b;" title="Edit Sheet">
-                          <i class="bi bi-pencil-square me-1"></i>Edit
                         </a>
                       </div>
                     </td>
