@@ -390,13 +390,28 @@ if (isset($page_report_mapping[$currentPage])) {
 
     /* Auditor reports are view-only: hide print and edit controls globally. */
     .btn-print,
+    button.btn-print,
     .btn-filter-print,
+    button.btn-filter-print,
+    .report-filter .btn-print,
+    .report-filter .btn-filter-print,
     [onclick*="window.print"],
     a[href*="edit="],
     a[title*="Edit"],
     button[title*="Edit"] {
       display: none !important;
     }
+
+    /* Remove report action controls even when a page adds its own styles. */
+    </style>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.btn-print, .btn-filter-print, [onclick*="window.print"], a[href*="edit="], a[title*="Edit"], button[title*="Edit"]').forEach(function (control) {
+          control.remove();
+        });
+      });
+    </script>
+    <style>
 
     /* Force remove inner vertical scrollbars globally */
     html,
