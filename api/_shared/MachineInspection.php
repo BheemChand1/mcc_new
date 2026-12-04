@@ -72,16 +72,19 @@ final class MachineInspection
         return ['train_no' => $train, 'token_id' => $token, 'report_date' => $date, 'shift_id' => $shift, 'machine_count' => $count, 'created' => !$existing];
     }
 
-    /** Each list item intentionally contains only train_no and token_id. */
+    /** Completion means every recorded machine has an explicit Y/N answer. */
     public function trains(int $station, string $type, string $date, int $actor, string $role): array
     {
         MachineReports::type($type); MachineReports::date($date);
-        $sql = 'SELECT train_no, token_id FROM mcc_machine_report WHERE station_id = ? AND report_type = ? AND report_date = ?';
+        $sql = "SELECT train_no, token_id, MIN(CASE WHEN used_status IN ('Y', 'N') THEN 1 ELSE 0 END) AS train_status FROM mcc_machine_report WHERE station_id = ? AND report_type = ? AND report_date = ?";
         $args = [$station, $type, $date];
         if ($role === 'AUDITOR') { $sql .= ' AND audit_by = ?'; $args[] = $actor; }
         $q = $this->db->prepare($sql . ' GROUP BY train_no, token_id ORDER BY MAX(id) DESC');
         $q->execute($args);
-        return $q->fetchAll(PDO::FETCH_ASSOC);
+        $trains = $q->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($trains as &$train) $train['train_status'] = (int)$train['train_status'];
+        unset($train);
+        return $trains;
     }
 
     private function rows(int $station, string $type, $train, $token, int $actor, string $role, bool $lock = false): array

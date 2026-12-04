@@ -37,7 +37,7 @@ check((int)$pdo->query("SELECT COUNT(*) FROM mcc_machine_report WHERE token_id =
 $retry = $api->create(1, 'NORMAL', $request, 10, 'AUDITOR', 'Auditor One');
 check(!$retry['created'] && $retry['machine_count'] === 2, 'create retry does not duplicate machine rows');
 $trains = $api->trains(1, 'NORMAL', '2026-12-04', 10, 'AUDITOR');
-check($trains === [['train_no' => '12601', 'token_id' => 'MOBILE-1']], 'train list contains only train_no and token_id');
+check($trains === [['train_no' => '12601', 'token_id' => 'MOBILE-1', 'train_status' => 0]], 'unanswered train has integer completion status 0');
 check($api->trains(2, 'NORMAL', '2026-12-04', 10, 'AUDITOR') === [], 'train list is station scoped');
 check($api->trains(1, 'NORMAL', '2026-12-04', 11, 'AUDITOR') === [], 'auditor list is owner scoped');
 $params = $api->parameters(1, 'NORMAL', $request, 10, 'AUDITOR');
@@ -52,6 +52,7 @@ throwsAs(fn() => $reports->approve(1, 'NORMAL', 'MOBILE-1'), InvalidArgumentExce
 check($reports->summary(1, 'NORMAL', '2026-12-04', '2026-12-04')['days'] === [], 'draft reports are excluded from billing summaries');
 $partial = $request + ['parameters' => [['machine_id' => 1, 'used_status' => 'Y']]];
 check(!$api->update(1, 'NORMAL', $partial, 10, 'AUDITOR')['is_complete'], 'partial parameter update stays incomplete');
+check($api->trains(1, 'NORMAL', '2026-12-04', 10, 'AUDITOR')[0]['train_status'] === 0, 'partially answered train stays status 0');
 $params = $api->parameters(1, 'NORMAL', $request, 10, 'AUDITOR')['parameters'];
 check($params[0]['used_status'] === 'Y' && $params[1]['used_status'] === null, 'partial update changes only the submitted machine');
 $api->create(1, 'NORMAL', $request, 10, 'AUDITOR', 'Auditor One');
@@ -73,6 +74,8 @@ $mismatch = $request; $mismatch['train_no'] = '12699';
 throwsAs(fn() => $api->create(1, 'NORMAL', $mismatch, 10, 'AUDITOR', 'Auditor One'), DomainException::class, 'same token cannot create a different train');
 $finished = $request + ['parameters' => [['machine_id' => 2, 'used_status' => 'N']]];
 check($api->update(1, 'NORMAL', $finished, 10, 'AUDITOR')['is_complete'], 'last parameter completes the report');
+$listed = array_column($api->trains(1, 'NORMAL', '2026-12-04', 10, 'AUDITOR'), null, 'token_id');
+check($listed['MOBILE-1']['train_status'] === 1 && $listed['MOBILE-2']['train_status'] === 0, 'mixed Y/N completes only the answered train');
 check($api->parameters(1, 'NORMAL', $other, 10, 'AUDITOR')['parameters'][0]['used_status'] === null, 'updating one train does not change another');
 $summary = $reports->summary(1, 'NORMAL', '2026-12-04', '2026-12-04');
 check($summary['score'] === 50.0 && $summary['penalty'] === 200.0, 'only complete train reports contribute score and penalty');
@@ -104,12 +107,14 @@ foreach ($folders as $folder => $type) {
     check($response['code'] === 201 && $response['body']['created'], $type . ' create endpoint');
     check(endpoint($prefix . 'create_train.php', 'POST', $data)['code'] === 200, $type . ' create retry');
     $response = endpoint($prefix . 'fetch_trains.php', 'GET', ['date' => '2026-12-06']);
-    check($response['body']['trains'] === [['train_no' => $data['train_no'] ?? null, 'token_id' => $data['token_id']]], $type . ' list endpoint returns only train/token');
+    check($response['body']['trains'] === [['train_no' => $data['train_no'] ?? null, 'token_id' => $data['token_id'], 'train_status' => 0]], $type . ' list endpoint reports unanswered status 0');
     $response = endpoint($prefix . 'fetch_parameters.php', 'POST', $data);
     check($response['code'] === 200 && $response['body']['parameters'][0]['used_status'] === null, $type . ' fetch parameters endpoint');
     $values = array_map(static fn($parameter) => ['machine_id' => $parameter['machine_id'], 'used_status' => 'Y'], $response['body']['parameters']);
     $response = endpoint($prefix . 'update_parameters.php', 'POST', $data + ['parameters' => $values]);
     check($response['code'] === 200 && $response['body']['is_complete'], $type . ' update endpoint');
+    $response = endpoint($prefix . 'fetch_trains.php', 'GET', ['date' => '2026-12-06']);
+    check($response['body']['trains'][0]['train_status'] === 1, $type . ' list endpoint reports completed status 1');
     check(endpoint($prefix . 'update_parameters.php', 'POST', $data + ['parameters' => $values], 'VIEWER')['code'] === 403, $type . ' endpoint write protection');
 }
 check(endpoint('api/normal/machine/create_train.php', 'GET', [])['code'] === 405, 'create requires POST');

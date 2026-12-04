@@ -90,7 +90,7 @@ Each report folder has these four actual API endpoint files:
 | Endpoint | Method | Purpose |
 |---|---|---|
 | `create_train.php` | POST | Create all machine rows with NULL answers |
-| `fetch_trains.php` | GET or POST | List train_no and token_id only for the selected date |
+| `fetch_trains.php` | GET or POST | List train_no, token_id and train_status for the selected date |
 | `fetch_parameters.php` | POST | Fetch an existing train/token's machine parameters |
 | `update_parameters.php` | POST | Update supplied existing machine parameters to Y/N |
 
@@ -123,10 +123,13 @@ train/date/shift returns the existing report without resetting any answers.
 {
   "status": "success",
   "trains": [
-    {"train_no": "12601", "token_id": "TRAIN-INSPECTION-001"}
+    {"train_no": "12601", "token_id": "TRAIN-INSPECTION-001", "train_status": 0}
   ]
 }
 ```
+
+`train_status` is an integer: `1` when every machine has a Y/N answer, or `0`
+when any answer is missing. Both Y and N count as filled; this is not approval status.
 
 3. POST `api/normal/machine/fetch_parameters.php`:
 
@@ -160,7 +163,7 @@ machines from other reports are rejected. Approved reports cannot be updated.
 Depot Cleaning uses the same four endpoint names in `api/depoCleaning/machine/`.
 Omit `train_no` for DC: it is stored and listed as NULL, and the token identifies
 the depot report. Optional shifts still work. The train/token list remains a
-two-field list for DC too.
+train_no/token_id/train_status list for DC too.
 
 Verification: `tests/machine_reports_test.php` and
 `tests/machine_api_workflow_test.php` run against a disposable local
