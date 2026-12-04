@@ -1,4 +1,6 @@
 <?php
-$machineType = 'DC';
-$machineApiAction = 'parameters';
-require __DIR__ . '/../../../includes/machine_api.php';
+require_once __DIR__ . '/../../_shared/machine_bootstrap.php';
+
+machineApiRun(['POST'], static function (MachineInspection $api, array $data, int $station, int $actor, string $role): array {
+    return ['status' => 'success'] + $api->parameters($station, 'DC', $data, $actor, $role);
+});

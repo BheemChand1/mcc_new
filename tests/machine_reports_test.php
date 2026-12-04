@@ -1,9 +1,9 @@
 <?php
 /** Integration tests: deliberately restricted to a disposable localhost MariaDB on port 33316. */
 require_once __DIR__ . '/../includes/MachineReports.php';
-function applyMachineMigration(PDO $pdo): void {
+function applyMachineMigration(PDO $pdo, string $migration = '20261204_shared_machines.sql'): void {
     $delimiter = ';'; $statement = '';
-    foreach (file(__DIR__ . '/../database/migrations/20261204_shared_machines.sql') as $line) {
+    foreach (file(__DIR__ . '/../database/migrations/' . $migration) as $line) {
         if (preg_match('/^DELIMITER\s+(\S+)/', trim($line), $match)) { $delimiter = $match[1]; continue; }
         $statement .= $line;
         if (str_ends_with(rtrim($statement), $delimiter)) {
@@ -85,7 +85,13 @@ expect((int)$pdo->query("SELECT COUNT(*) FROM mcc_machine_report WHERE token_id 
 $service->saveTargets(1, 'NORMAL', '2026-12-03', null, [1 => ['is_required' => '1', 'penalty_amount' => '500'], 2 => ['is_required' => '1', 'penalty_amount' => '700']]);
 $service->save(1, 'NORMAL', $payload, 10, 'AUDITOR');
 $sheet = $service->sheets(1, 'NORMAL', '2026-12-04', '2026-12-04')[0];
-expect($sheet['penalty'] === 200.0, 'existing penalty snapshot survives target changes');
+expect($sheet['penalty'] === 700.0, 'penalty is recalculated from the target applicable to the report date');
+$service->saveTargets(1, 'NORMAL', '2026-12-10', null, [1 => ['is_required' => '1', 'penalty_amount' => '900'], 2 => ['is_required' => '1', 'penalty_amount' => '1000']]);
+expect($service->sheets(1, 'NORMAL', '2026-12-04', '2026-12-04')[0]['penalty'] === 700.0, 'future target does not change an earlier report');
+$service->saveTargets(1, 'NORMAL', '2026-12-03', null, [2 => ['is_required' => '0', 'penalty_amount' => '700']]);
+$recalculated = $service->sheets(1, 'NORMAL', '2026-12-04', '2026-12-04')[0];
+expect($recalculated['score'] === 100.0 && $recalculated['penalty'] === 0.0, 'required status is calculated from targets, not stored in reports');
+$service->saveTargets(1, 'NORMAL', '2026-12-03', null, [2 => ['is_required' => '1', 'penalty_amount' => '700']]);
 $service->saveTargets(1, 'NORMAL', '2026-12-02', null, $targets);
 expect($service->targets(1, 'NORMAL', '2026-12-02', null)[2]['effective_to'] === '2026-12-02', 'backdated version ends before next target');
 expect((float)$service->targets(1, 'NORMAL', '2026-12-04', null)[2]['penalty_amount'] === 700.0, 'latest effective target resolves');
@@ -117,7 +123,7 @@ foreach (['INTENSIVE','PANTRY','PRT','VB','DC'] as $type) {
     if ($type === 'DC') expect($sheet['train_no'] === null && (int)$sheet['shift_id'] === 3, 'DC supports no train and optional shift');
 }
 $summary = $service->summary(1, 'NORMAL', '2026-12-01', '2026-12-31');
-expect($summary['score'] === 75.0 && $summary['penalty'] === 200.0, 'summary weighted by machine uses');
+expect($summary['score'] === 75.0 && $summary['penalty'] === 700.0, 'summary uses date-effective targets and is weighted by machine uses');
 $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
 sort($tables);
 expect($tables === ['mcc_machine', 'mcc_machine_report', 'mcc_machine_target', 'other_module_data'], 'cleanup removes all 24 old tables and keeps the three new tables');
@@ -125,6 +131,21 @@ expect((int)$pdo->query('SELECT COUNT(*) FROM other_module_data')->fetchColumn()
 $rowCount = (int)$pdo->query('SELECT COUNT(*) FROM mcc_machine_report')->fetchColumn();
 applyMachineMigration($pdo);
 expect((int)$pdo->query('SELECT COUNT(*) FROM mcc_machine_report')->fetchColumn() === $rowCount, 'reapplying setup preserves new report data');
+$reportColumns = $pdo->query('SHOW COLUMNS FROM mcc_machine_report')->fetchAll(PDO::FETCH_COLUMN);
+expect(!array_intersect(['target_id', 'is_required', 'penalty_amount'], $reportColumns), 'fresh report schema does not contain target or penalty columns');
+
+// Simulate a report table created by the previous schema, including its constraints.
+$pdo->exec('ALTER TABLE mcc_machine_report ADD COLUMN target_id BIGINT UNSIGNED NULL, ADD COLUMN is_required TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN penalty_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00, ADD CONSTRAINT fk_shared_report_target FOREIGN KEY (target_id) REFERENCES mcc_machine_target(id), ADD CONSTRAINT chk_report_penalty CHECK (penalty_amount >= 0)');
+$pdo->exec('UPDATE mcc_machine_report SET is_required = 0, penalty_amount = 9999');
+expect($service->sheets(1, 'NORMAL', '2026-12-04', '2026-12-04')[0]['penalty'] === 700.0, 'obsolete report penalty values are ignored');
+$targetCount = (int)$pdo->query('SELECT COUNT(*) FROM mcc_machine_target')->fetchColumn();
+applyMachineMigration($pdo, '20261204_machine_report_remove_target_columns.sql');
+applyMachineMigration($pdo, '20261204_machine_report_remove_target_columns.sql');
+$reportColumns = $pdo->query('SHOW COLUMNS FROM mcc_machine_report')->fetchAll(PDO::FETCH_COLUMN);
+expect(!array_intersect(['target_id', 'is_required', 'penalty_amount'], $reportColumns), 'upgrade removes all three columns and is safe to repeat');
+expect((int)$pdo->query('SELECT COUNT(*) FROM mcc_machine_report')->fetchColumn() === $rowCount, 'column removal preserves all report rows');
+expect((int)$pdo->query('SELECT COUNT(*) FROM mcc_machine_target')->fetchColumn() === $targetCount, 'column removal preserves target settings');
+expect($service->summary(1, 'NORMAL', '2026-12-01', '2026-12-31')['penalty'] === 700.0, 'summary works after report columns are removed');
 
 // Upgrade the earlier untyped master while preserving new-system inspections.
 $upgradeDatabase = $database . '_upgrade';
@@ -139,7 +160,7 @@ $oldMaster = str_replace('(station_id, report_type, is_active)', '(station_id, i
 $pdo->exec($oldMaster . substr($schema, $masterBoundary));
 $pdo->exec("INSERT INTO mcc_machine (station_id, machine_no, machine_name) VALUES (1,'UPGRADE-1','Existing Machine')");
 $pdo->exec("INSERT INTO mcc_machine_target (station_id, report_type, machine_id, is_required, penalty_amount, effective_from) VALUES (1,'NORMAL',1,1,100,'2026-12-01'),(1,'VB',1,1,200,'2026-12-01')");
-$pdo->exec("INSERT INTO mcc_machine_report (station_id, report_type, token_id, train_no, machine_id, used_status, report_date, is_required, penalty_amount) VALUES (1,'NORMAL','UPGRADE-N','12601',1,'N','2026-12-04',1,100),(1,'VB','UPGRADE-VB','20607',1,'N','2026-12-04',1,200)");
+$pdo->exec("INSERT INTO mcc_machine_report (station_id, report_type, token_id, train_no, machine_id, used_status, report_date) VALUES (1,'NORMAL','UPGRADE-N','12601',1,'N','2026-12-04'),(1,'VB','UPGRADE-VB','20607',1,'N','2026-12-04')");
 applyMachineMigration($pdo);
 $upgradeService = new MachineReports($pdo);
 expect(count($upgradeService->machines(1, 'NORMAL')) === 1 && count($upgradeService->machines(1, 'VB')) === 1, 'untyped master splits into the correct report types');

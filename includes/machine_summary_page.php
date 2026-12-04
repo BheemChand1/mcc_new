@@ -19,6 +19,6 @@ $mh = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8')
     <?php if ($machineError): ?><div class="alert alert-danger"><?= $mh($machineError) ?></div><?php endif; ?>
     <p>Station: <?= $mh($stationName ?? '') ?> · Score: <?= $mh($machineSummary['score']) ?>% · Total penalty: <?= number_format($machineSummary['penalty'], 2) ?></p>
     <table class="report-table"><thead><tr><th>Date</th><th>Inspections</th><th>Required Machine Uses</th><th>Used Y</th><th>Score %</th><th>Penalty</th></tr></thead><tbody><?php foreach ($machineSummary['days'] as $day): ?><tr><td><?= $mh($day['date']) ?></td><td><?= $day['inspections'] ?></td><td><?= $day['required'] ?></td><td><?= $day['operated'] ?></td><td><?= $mh($day['score']) ?></td><td><?= number_format($day['penalty'], 2) ?></td></tr><?php endforeach; ?></tbody></table>
-    <p>Scores use required machine uses across submitted inspections. Penalties apply to required machines marked N.</p>
+    <p>Scores use required machine uses across completed inspections. Reports with unanswered machine parameters are excluded. Penalties apply to required machines marked N.</p>
 </div></div></main>
 <?php include $machineDashboardDir . '/footer.php'; ?>

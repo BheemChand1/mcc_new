@@ -1,4 +1,0 @@
-<?php
-$machineType = 'PANTRY';
-$machineApiAction = 'list';
-require __DIR__ . '/../../../includes/machine_api.php';

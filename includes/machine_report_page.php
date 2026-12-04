@@ -65,7 +65,7 @@ $mh = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8')
         <div class="report-meta-section">
             <div class="meta-row"><div class="meta-item">Date: <?= $mh($sheet['report_date']) ?></div><div class="meta-item">Station: <?= $mh($stationName ?? $machineStation) ?></div><div class="meta-item"><?= $machineType === 'DC' ? 'Depot inspection' : 'Train: ' . $mh($sheet['train_no']) ?></div></div>
             <div class="meta-row"><div class="meta-item">Token: <?= $mh($sheet['token_id']) ?></div><div class="meta-item">Shift: <?= $mh($sheet['shift_id'] ?? '—') ?></div><div class="meta-item">Auditor: <?= $mh($sheet['auditor_name']) ?></div></div>
-            <div class="meta-row"><div class="meta-item">Score: <?= $mh($sheet['score']) ?>%</div><div class="meta-item">Penalty: <?= number_format($sheet['penalty'], 2) ?></div><div class="meta-item"><?= $sheet['isApproved'] ? 'Approved' : 'Pending approval' ?></div></div>
+            <div class="meta-row"><div class="meta-item">Score: <?= $sheet['is_complete'] ? $mh($sheet['score']) . '%' : 'Pending entry' ?></div><div class="meta-item">Penalty: <?= $sheet['is_complete'] ? number_format($sheet['penalty'], 2) : 'Pending entry' ?></div><div class="meta-item"><?= $sheet['isApproved'] ? 'Approved' : ($sheet['is_complete'] ? 'Pending approval' : 'Parameters incomplete') ?></div></div>
         </div>
         <?php $editable = $canMachineEdit && !$sheet['isApproved']; ?>
         <?php if ($editable): ?><form method="post">
@@ -74,13 +74,13 @@ $mh = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8')
         <?php endif; ?>
         <div class="table-responsive"><table class="report-table"><thead><tr><th>S.No</th><th>Machine ID</th><th>Machine Name</th><th>Required</th><th>Used Y/N</th><th>Penalty</th></tr></thead><tbody>
         <?php foreach ($sheet['rows'] as $i => $row): ?><tr>
-            <td><?= $i + 1 ?></td><td><?= $mh($row['machine_no']) ?></td><td><?= $mh($row['machine_name']) ?></td><td><?= $row['is_required'] ? 'Y' : 'N' ?></td>
-            <td><?php if ($editable): ?><select class="form-select no-print" name="used_status[<?= (int)$row['machine_id'] ?>]"><option value="Y" <?= $row['used_status'] === 'Y' ? 'selected' : '' ?>>Y</option><option value="N" <?= $row['used_status'] === 'N' ? 'selected' : '' ?>>N</option></select><span class="d-none d-print-inline"><?= $mh($row['used_status']) ?></span><?php else: ?><?= $mh($row['used_status']) ?><?php endif; ?></td>
-            <td><?= number_format($row['is_required'] && $row['used_status'] === 'N' ? (float)$row['penalty_amount'] : 0, 2) ?></td>
+            <td><?= $i + 1 ?></td><td><?= $mh($row['machine_no']) ?></td><td><?= $mh($row['machine_name']) ?></td><td><?= $row['required'] ? 'Y' : 'N' ?></td>
+            <td><?php if ($editable): ?><select class="form-select no-print" name="used_status[<?= (int)$row['machine_id'] ?>]" required><option value="" <?= $row['used_status'] === null ? 'selected' : '' ?>>Not entered</option><option value="Y" <?= $row['used_status'] === 'Y' ? 'selected' : '' ?>>Y</option><option value="N" <?= $row['used_status'] === 'N' ? 'selected' : '' ?>>N</option></select><span class="d-none d-print-inline"><?= $mh($row['used_status'] ?? 'Not entered') ?></span><?php else: ?><?= $mh($row['used_status'] ?? 'Not entered') ?><?php endif; ?></td>
+            <td><?= number_format($row['penalty'], 2) ?></td>
         </tr><?php endforeach; ?>
         </tbody></table></div>
         <?php if ($editable): ?><button class="btn btn-primary no-print mt-2" name="save_machine" value="1">Save Changes</button></form><?php endif; ?>
-        <?php if ($machineRole === 'CDO' && !$sheet['isApproved']): ?><form method="post" class="no-print mt-2"><input type="hidden" name="csrf" value="<?= $mh($_SESSION['machine_csrf']) ?>"><input type="hidden" name="token_id" value="<?= $mh($sheet['token_id']) ?>"><button class="btn btn-success" name="approve_machine" value="1">Approve This Inspection</button></form><?php endif; ?>
+        <?php if ($machineRole === 'CDO' && !$sheet['isApproved'] && $sheet['is_complete']): ?><form method="post" class="no-print mt-2"><input type="hidden" name="csrf" value="<?= $mh($_SESSION['machine_csrf']) ?>"><input type="hidden" name="token_id" value="<?= $mh($sheet['token_id']) ?>"><button class="btn btn-success" name="approve_machine" value="1">Approve This Inspection</button></form><?php endif; ?>
         <div class="signature-row">
             <div class="signature-box"><div class="signature-img-wrap"><?php if ($sheet['isApproved'] && !empty($cdoSignature) && is_file($machineDashboardDir . '/uploads/signatures/' . basename($cdoSignature))): ?><img src="uploads/signatures/<?= $mh(basename($cdoSignature)) ?>" alt="Contractor signature"><?php endif; ?></div><div class="signature-line">Contractor's Representative</div></div>
             <div class="signature-box"><div class="signature-img-wrap"><?php $signature = resolveAuditorSignature($pdo, $sheet['audit_by']); if ($signature && is_file($machineDashboardDir . '/uploads/signatures/' . basename($signature))): ?><img src="uploads/signatures/<?= $mh(basename($signature)) ?>" alt="Auditor signature"><?php endif; ?></div><div class="signature-line">Authorized Railway personnel</div></div>

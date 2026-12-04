@@ -36,14 +36,27 @@ Database setup:
 3. Update the mobile client to use the machine API contract below, then test a
    train inspection and a Depot Cleaning inspection.
 
+If `mcc_machine_report` already has `target_id`, `is_required` and
+`penalty_amount`, import
+`database/migrations/20261204_machine_report_remove_target_columns.sql` to
+remove only those report columns and their dependent constraints. Existing
+report rows, machines and target settings are kept. Fresh setup does not create
+these columns. Requirements and penalty rates remain in `mcc_machine_target`.
+
+Existing databases also need
+`database/migrations/20261204_machine_report_nullable_status.sql`. It changes
+`used_status` to nullable with a NULL default and preserves existing Y/N answers.
+New create-train APIs need this before they can insert unanswered machine rows.
+
 `report_type` is one of `NORMAL`, `INTENSIVE`, `PANTRY`, `PRT`, `VB`, `DC`.
 Train reports require `train_no`; DC stores `NULL`. `shift_id` is optional and,
 when present, is `1`, `2`, or `3` (not IDs from a shift master table).
 One token identifies one inspection with a fixed date, train and optional shift.
 A repeated train visit or a different shift needs a different token. Different
 report types may use the same inspection token. Each machine occurs once per
-station/report type/token. Include all required machine values when submitting;
-omit optional machines that have not been answered. Only Y/N values are stored.
+station/report type/token. Creation inserts all active machines for that station
+and type with `used_status = NULL`. Updates explicitly change individual values
+to Y/N. Unanswered machines remain NULL until the app submits their answers.
 
 The CDO, auditor and editor machine pages now share the same implementation.
 Dashboard pages display and edit existing machine reports; new inspections are
@@ -54,55 +67,108 @@ approve or print, and target-navigation buttons remain hidden for them.
 
 The target page filters by effective date and saves general targets, without a
 shift selector. The target table supports date ranges and optional shift overrides. A
-shift-specific target takes priority over the general target. Each new report
-row snapshots its target, required status and penalty rate. Later target edits
-therefore do not change already submitted inspections. Penalties apply once per
+shift-specific target takes priority over the general target. The report table
+stores machine Y/N results without target IDs, requirements or penalty rates.
+Code resolves the target applicable to the report's date, station, report type,
+machine and optional shift when calculating scores and penalties. Editing a
+target that applies to an older report recalculates that report's totals;
+future-effective targets do not affect earlier dates. Penalties apply once per
 required machine marked N, per inspection. An inspection with no required
 machines has score 100%. Monthly/daily scores are weighted by required machine
 uses, rather than by calendar days or the number of trains.
+Reports with unanswered parameters are excluded from billing summaries and
+cannot be approved. NULL is displayed as Not entered, rather than Y or N.
 
 Machine API contract:
 
-- Log in through `api/auth/login.php` and retain the PHP session cookie. Identity
-  and station come from the authenticated session, not posted auditor IDs.
-- `api/machine/index.php?action=list&report_type=NORMAL&date=2026-12-04`
-  returns saved inspections, station trains, and the optional shifts. For DC,
-  the train list is empty. Existing `get_shifts.php` / `fetch_shift.php` machine
-  routes return this inspection-list response.
-- `action=parameters` accepts `report_type`, `date`, optional `shift_id`, and
-  optional `token_id`. It returns machines for the selected station and type, requirements,
-  penalties and any saved Y/N values. Existing machine parameter routes delegate
-  here too. Use the new shared `machine_id` values, not IDs from old param tables.
-- `action=submit` requires POST with `Content-Type: application/json`. The
-  corresponding existing `submit_parameters.php` routes delegate here too.
+Log in through `api/auth/login.php` and retain the PHP session cookie. Identity
+and station come from that session, not posted auditor IDs. POST requests use
+`Content-Type: application/json`.
 
-Example submission:
+Each report folder has these four actual API endpoint files:
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `create_train.php` | POST | Create all machine rows with NULL answers |
+| `fetch_trains.php` | GET or POST | List train_no and token_id only for the selected date |
+| `fetch_parameters.php` | POST | Fetch an existing train/token's machine parameters |
+| `update_parameters.php` | POST | Update supplied existing machine parameters to Y/N |
+
+The folders are `api/normal/machine/`, `api/intensive/machine/`,
+`api/pantrycar/machine/`, `api/prt/machine/`, `api/vande_bharat/machine/`, and
+`api/depoCleaning/machine/`. The folder determines report type; the request does
+not need a `report_type` field. Shared API helpers live in `api/_shared/`.
+There is no API handler in `includes/`, no generic action-dispatch endpoint,
+and no old shift-list, shift-parameter or submit-parameter machine endpoints.
+
+1. POST `api/normal/machine/create_train.php`:
 
 ```json
 {
-  "report_type": "NORMAL",
-  "report_date": "2026-12-04",
   "train_no": "12601",
-  "token_id": "TRAIN-INSPECTION-001",
-  "shift_id": null,
-  "values": [
-    {"machine_id": 1, "operated": "Y"},
-    {"machine_id": 2, "operated": "N"}
+  "report_date": "2026-12-04",
+  "token_id": "TRAIN-INSPECTION-001"
+}
+```
+
+This returns the token and number of created machine rows. `token_id` is
+optional: the server generates it if omitted. Supply a stable client token for
+retry safety after network failures. Repeating create with the same token,
+train/date/shift returns the existing report without resetting any answers.
+`shift_id` is optional (1/2/3). The date defaults to the railway operating date.
+
+2. GET `api/normal/machine/fetch_trains.php?date=2026-12-04` returns:
+
+```json
+{
+  "status": "success",
+  "trains": [
+    {"train_no": "12601", "token_id": "TRAIN-INSPECTION-001"}
   ]
 }
 ```
 
-Omit `token_id` to generate a new token, then reuse the returned token on retries
-and edits. Supply a stable client-generated token if a create request may be
-retried after a connection failure. For DC, set `report_type` to `DC` and omit
-`train_no`. Supply the same date, train, shift and machine list when editing a
-saved inspection. Optional machines may be omitted only during initial creation.
+3. POST `api/normal/machine/fetch_parameters.php`:
 
-Verification: `tests/machine_reports_test.php` runs against a disposable local
+```json
+{"train_no": "12601", "token_id": "TRAIN-INSPECTION-001"}
+```
+
+The response contains `parameters`, with each machine's `machine_id`,
+`machine_no`, `machine_name`, and nullable `used_status`. It fetches only existing
+report rows; it does not create a report. Use the returned machine IDs.
+
+4. POST `api/normal/machine/update_parameters.php`:
+
+```json
+{
+  "train_no": "12601",
+  "token_id": "TRAIN-INSPECTION-001",
+  "parameters": [
+    {"machine_id": 1, "used_status": "Y"},
+    {"machine_id": 2, "used_status": "N"}
+  ]
+}
+```
+
+Partial updates are supported. Only supplied rows change; untouched answers
+remain NULL or keep their previous Y/N value. Updates never insert a missing
+train/report or a new machine row. The response includes `is_complete` once
+every created machine has a Y/N answer. Wrong train/token combinations and
+machines from other reports are rejected. Approved reports cannot be updated.
+
+Depot Cleaning uses the same four endpoint names in `api/depoCleaning/machine/`.
+Omit `train_no` for DC: it is stored and listed as NULL, and the token identifies
+the depot report. Optional shifts still work. The train/token list remains a
+two-field list for DC too.
+
+Verification: `tests/machine_reports_test.php` and
+`tests/machine_api_workflow_test.php` run against a disposable local
 MariaDB server on port 33316. It requires
 `MCC_MACHINE_TEST_DSN=mysql:host=127.0.0.1;port=33316;charset=utf8mb4`; it refuses
-other destinations and creates a uniquely named test database. It never loads
-`connection.php` or accesses the configured application database.
+other destinations and creates uniquely named test databases. These tests never
+access the configured application database. The API suite exercises all four
+real endpoint files in all six folders with its injected local test PDO.
 
 ## Project overview
 

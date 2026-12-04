@@ -40,15 +40,12 @@ CREATE TABLE IF NOT EXISTS mcc_machine_report (
     token_id VARCHAR(100) NOT NULL,
     train_no VARCHAR(30) NULL,
     machine_id BIGINT UNSIGNED NOT NULL,
-    used_status ENUM('Y','N') NOT NULL,
+    used_status ENUM('Y','N') NULL DEFAULT NULL,
     shift_id TINYINT UNSIGNED NULL,
     report_date DATE NOT NULL,
     audit_by INT NULL,
     auditor_name VARCHAR(255) NULL,
     isApproved TINYINT(1) NOT NULL DEFAULT 0,
-    target_id BIGINT UNSIGNED NULL,
-    is_required TINYINT(1) NOT NULL DEFAULT 0,
-    penalty_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -56,10 +53,8 @@ CREATE TABLE IF NOT EXISTS mcc_machine_report (
     KEY idx_machine_report_dates (station_id, report_type, report_date),
     KEY idx_machine_report_auditor (station_id, audit_by, report_date),
     CONSTRAINT fk_shared_report_machine FOREIGN KEY (machine_id, station_id) REFERENCES mcc_machine(id, station_id),
-    CONSTRAINT fk_shared_report_target FOREIGN KEY (target_id) REFERENCES mcc_machine_target(id),
     CONSTRAINT chk_report_shift CHECK (shift_id IS NULL OR shift_id BETWEEN 1 AND 3),
-    CONSTRAINT chk_report_train CHECK ((report_type = 'DC' AND train_no IS NULL) OR (report_type <> 'DC' AND train_no IS NOT NULL AND CHAR_LENGTH(TRIM(train_no)) > 0)),
-    CONSTRAINT chk_report_penalty CHECK (penalty_amount >= 0)
+    CONSTRAINT chk_report_train CHECK ((report_type = 'DC' AND train_no IS NULL) OR (report_type <> 'DC' AND train_no IS NOT NULL AND CHAR_LENGTH(TRIM(train_no)) > 0))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Copy and validate ALL old machine masters before deleting any old tables.

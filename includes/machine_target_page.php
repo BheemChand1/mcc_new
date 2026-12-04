@@ -34,7 +34,7 @@ $mh = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8')
         <label>Effective date <input type="date" name="effective_from" value="<?= $mh($targetDate) ?>" required></label>
         <button class="btn-go">Go</button><a class="btn-summary" href="<?= $mh($machineInfo['file']) ?>">Reports</a>
     </form>
-    <p>These machines belong to <?= $mh($machineInfo['label']) ?> at this station. Set Required and the penalty for the selected effective date. Saved inspection penalties retain the rates recorded at submission.</p>
+    <p>These machines belong to <?= $mh($machineInfo['label']) ?> at this station. Set Required and the penalty for the selected effective date. Report scores and penalties are calculated using the targets applicable on the report date.</p>
     <form method="post">
         <input type="hidden" name="csrf" value="<?= $mh($_SESSION['machine_csrf']) ?>"><input type="hidden" name="effective_from" value="<?= $mh($targetDate) ?>">
         <table class="report-table"><thead><tr><th>Machine ID</th><th>Machine Name</th><th>Required</th><th>Penalty per N</th></tr></thead><tbody>

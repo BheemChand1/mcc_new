@@ -47,7 +47,7 @@ final class MachineReports
         return $map;
     }
 
-    /** Persist a complete inspection atomically, with its target/penalty snapshot. */
+    /** Persist inspection values; requirements and penalties are calculated from targets. */
     public function save(int $station, string $type, array $data, ?int $actor, string $role, bool $allowCreate = true): string
     {
         self::type($type);
@@ -92,10 +92,9 @@ final class MachineReports
             }
             foreach ($original as $id => $row) if (!isset($statuses[$id])) throw new InvalidArgumentException('Include all machines already recorded in this inspection.');
             if ($original && array_diff_key($statuses, $original)) throw new InvalidArgumentException('The machine list of an existing inspection cannot be changed. Create a new inspection instead.');
-            $q = $this->db->prepare('INSERT INTO mcc_machine_report (station_id, report_type, token_id, train_no, machine_id, used_status, shift_id, report_date, audit_by, auditor_name, target_id, is_required, penalty_amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE used_status = VALUES(used_status), updated_at = CURRENT_TIMESTAMP');
+            $q = $this->db->prepare('INSERT INTO mcc_machine_report (station_id, report_type, token_id, train_no, machine_id, used_status, shift_id, report_date, audit_by, auditor_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE used_status = VALUES(used_status), updated_at = CURRENT_TIMESTAMP');
             foreach ($statuses as $id => $status) {
-                $target = $targets[$id] ?? null;
-                $q->execute([$station, $type, $token, $train, $id, $status, $shift, $date, $actor, $data['auditor_name'] ?? null, $target['id'] ?? null, $target['is_required'] ?? 0, $target['penalty_amount'] ?? 0]);
+                $q->execute([$station, $type, $token, $train, $id, $status, $shift, $date, $actor, $data['auditor_name'] ?? null]);
             }
             $this->db->commit();
         } catch (Throwable $e) {
@@ -113,16 +112,26 @@ final class MachineReports
         if ($auditor !== null) { $sql .= ' AND r.audit_by = ?'; $args[] = $auditor; }
         $q = $this->db->prepare($sql . ' ORDER BY r.report_date DESC, r.token_id, m.machine_no, r.id');
         $q->execute($args);
-        $sheets = [];
+        $sheets = []; $targetCache = [];
         foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $shift = $row['shift_id'] === null ? null : (int)$row['shift_id'];
+            $targetKey = $row['report_date'] . ':' . ($shift ?? 0);
+            if (!array_key_exists($targetKey, $targetCache)) $targetCache[$targetKey] = $this->targets($station, $type, $row['report_date'], $shift);
+            $target = $targetCache[$targetKey][$row['machine_id']] ?? [];
+            // These are computed display values, never columns in the report table.
+            unset($row['target_id'], $row['is_required'], $row['penalty_amount']);
+            $row['required'] = !empty($target['is_required']);
+            $row['penalty_rate'] = (float)($target['penalty_amount'] ?? 0);
+            $row['penalty'] = $row['required'] && $row['used_status'] === 'N' ? $row['penalty_rate'] : 0.0;
             $key = $row['token_id'];
-            if (!isset($sheets[$key])) $sheets[$key] = ['token_id' => $key, 'train_no' => $row['train_no'], 'report_date' => $row['report_date'], 'shift_id' => $row['shift_id'], 'auditor_name' => $row['auditor_name'], 'audit_by' => $row['audit_by'], 'isApproved' => true, 'required' => 0, 'operated' => 0, 'penalty' => 0.0, 'rows' => []];
+            if (!isset($sheets[$key])) $sheets[$key] = ['token_id' => $key, 'train_no' => $row['train_no'], 'report_date' => $row['report_date'], 'shift_id' => $row['shift_id'], 'auditor_name' => $row['auditor_name'], 'audit_by' => $row['audit_by'], 'isApproved' => true, 'is_complete' => true, 'required' => 0, 'operated' => 0, 'penalty' => 0.0, 'rows' => []];
             $sheets[$key]['rows'][] = $row;
+            $sheets[$key]['is_complete'] = $sheets[$key]['is_complete'] && in_array($row['used_status'], ['Y', 'N'], true);
             $sheets[$key]['isApproved'] = $sheets[$key]['isApproved'] && (bool)$row['isApproved'];
-            if ((int)$row['is_required'] === 1) {
+            if ($row['required']) {
                 $sheets[$key]['required']++;
                 if ($row['used_status'] === 'Y') $sheets[$key]['operated']++;
-                else $sheets[$key]['penalty'] += (float)$row['penalty_amount'];
+                else $sheets[$key]['penalty'] += $row['penalty'];
             }
         }
         foreach ($sheets as &$sheet) $sheet['score'] = $sheet['required'] > 0 ? round(100 * $sheet['operated'] / $sheet['required'], 2) : 100.0;
@@ -134,6 +143,7 @@ final class MachineReports
     {
         $days = []; $required = 0; $operated = 0; $penalty = 0.0;
         foreach ($this->sheets($station, $type, $from, $to) as $sheet) {
+            if (!$sheet['is_complete']) continue;
             $date = $sheet['report_date'];
             if (!isset($days[$date])) $days[$date] = ['date' => $date, 'inspections' => 0, 'required' => 0, 'operated' => 0, 'penalty' => 0.0];
             $days[$date]['inspections']++;
@@ -150,12 +160,18 @@ final class MachineReports
     {
         self::type($type);
         if ($token === '') throw new InvalidArgumentException('Inspection token is required.');
-        $q = $this->db->prepare('UPDATE mcc_machine_report SET isApproved = 1 WHERE station_id = ? AND report_type = ? AND token_id = ?');
-        $q->execute([$station, $type, $token]);
-        if ($q->rowCount() === 0) {
-            $check = $this->db->prepare('SELECT id FROM mcc_machine_report WHERE station_id = ? AND report_type = ? AND token_id = ? LIMIT 1');
-            $check->execute([$station, $type, $token]);
-            if (!$check->fetchColumn()) throw new InvalidArgumentException('Inspection not found.');
+        $this->db->beginTransaction();
+        try {
+            $q = $this->db->prepare('SELECT used_status FROM mcc_machine_report WHERE station_id = ? AND report_type = ? AND token_id = ? ORDER BY id FOR UPDATE');
+            $q->execute([$station, $type, $token]); $statuses = $q->fetchAll(PDO::FETCH_COLUMN);
+            if (!$statuses) throw new InvalidArgumentException('Inspection not found.');
+            foreach ($statuses as $status) if (!in_array($status, ['Y', 'N'], true)) throw new InvalidArgumentException('Complete all machine parameters before approval.');
+            $q = $this->db->prepare('UPDATE mcc_machine_report SET isApproved = 1 WHERE station_id = ? AND report_type = ? AND token_id = ?');
+            $q->execute([$station, $type, $token]);
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
         }
     }
 
