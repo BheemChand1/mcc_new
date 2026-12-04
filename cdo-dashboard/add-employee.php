@@ -1,5 +1,6 @@
 <?php
 require_once 'auth.php';
+require_once __DIR__ . '/../includes/EmployeeUpdates.php';
 
 // Fetch active designations station-wise
 $desStmt = $pdo->prepare("
@@ -35,8 +36,8 @@ $employee = null;
 $savedCustomData = [];
 
 if (isset($_GET['id'])) {
-    $stmt = $pdo->prepare("SELECT * FROM mcc_employee WHERE id = ?");
-    $stmt->execute([$_GET['id']]);
+    $stmt = $pdo->prepare("SELECT * FROM mcc_employee WHERE id = ? AND station_id = ?");
+    $stmt->execute([$_GET['id'], $stationId]);
     $employee = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($employee) {
         $isEdit = true;
@@ -68,6 +69,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $fullName = trim($_POST['full_name'] ?? '');
         $designation = trim($_POST['designation'] ?? '');
         $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
+        if ($id > 0 && (!$isEdit || (int)$employee['id'] !== $id)) {
+            throw new RuntimeException('Employee not found for your station.');
+        }
         
         if (empty($empId) || empty($fullName) || empty($designation)) {
             echo json_encode(['success' => false, 'message' => 'Employee ID, Full Name, and Designation are required fields.']);
@@ -184,9 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $params[$colName] = $colVal;
             }
 
-            $updateSql = "UPDATE mcc_employee SET " . implode(', ', $updateFields) . " WHERE id = :id";
-            $stmt = $pdo->prepare($updateSql);
-            $stmt->execute($params);
+            updateEmployeeDetails($pdo, (int)$stationId, $id, $updateFields, $params);
 
             echo json_encode(['success' => true, 'message' => 'Employee details updated successfully!']);
             exit;
