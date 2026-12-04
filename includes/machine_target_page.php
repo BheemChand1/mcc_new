@@ -10,23 +10,16 @@ $machineError = ''; $machineMessage = ''; $machineInventory = []; $machineTarget
 try {
     $targetDate = MachineReports::date($_GET['effective_from'] ?? $_POST['effective_from'] ?? date('Y-m-d'));
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        if ($machineRole !== 'CDO') throw new RuntimeException('Only CDO users can manage machines and targets.');
+        if ($machineRole !== 'CDO') throw new RuntimeException('Only CDO users can manage targets.');
         if (!hash_equals($_SESSION['machine_csrf'], (string)($_POST['csrf'] ?? ''))) throw new RuntimeException('Session expired. Refresh and try again.');
-        if (isset($_POST['add_machine'])) {
-            $number = trim((string)($_POST['machine_no'] ?? '')); $name = trim((string)($_POST['machine_name'] ?? ''));
-            if ($number === '' || $name === '' || strlen($number) > 100 || strlen($name) > 255) throw new InvalidArgumentException('Enter a machine number and name within the allowed lengths.');
-            $q = $pdo->prepare('INSERT INTO mcc_machine (station_id, report_type, machine_no, machine_name) VALUES (?, ?, ?, ?)');
-            $q->execute([$machineStation, $machineType, $number, $name]);
-            $machineMessage = 'Machine added for ' . $machineInfo['label'] . ' at this station.';
-        } else {
-            $machineService->saveTargets($machineStation, $machineType, $targetDate, null, $_POST['targets'] ?? []);
-            $machineMessage = 'Targets and penalties saved.';
-        }
+        if (!isset($_POST['save_targets'])) throw new InvalidArgumentException('Invalid target action.');
+        $machineService->saveTargets($machineStation, $machineType, $targetDate, null, $_POST['targets'] ?? []);
+        $machineMessage = 'Targets and penalties saved.';
     }
     $machineInventory = $machineService->machines($machineStation, $machineType);
     $machineTargets = $machineService->targets($machineStation, $machineType, $targetDate, null);
 } catch (InvalidArgumentException|RuntimeException $e) {
-    $machineError = $e instanceof PDOException ? 'Could not load or save machines. Check that the migration is installed and the machine number is unique for this station and report type.' : $e->getMessage();
+    $machineError = $e instanceof PDOException ? 'Could not load or save targets. Check that the machine database migration is installed.' : $e->getMessage();
 }
 $targetDate = $targetDate ?? date('Y-m-d');
 $pageTitle = $machineInfo['label'] . ' Machine Targets | MCC';
@@ -53,6 +46,5 @@ $mh = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8')
         </tbody></table>
         <?php if ($machineRole === 'CDO' && $machineInventory): ?><button class="btn btn-primary no-print mt-3" name="save_targets" value="1">Save Targets</button><?php endif; ?>
     </form>
-    <?php if ($machineRole === 'CDO'): ?><details class="no-print my-4"><summary>Add Station Machine</summary><form method="post" class="card card-body"><input type="hidden" name="csrf" value="<?= $mh($_SESSION['machine_csrf']) ?>"><label>Machine ID<input class="form-control" name="machine_no" maxlength="100" required></label><label>Machine Name<input class="form-control" name="machine_name" maxlength="255" required></label><button class="btn btn-primary mt-3" name="add_machine" value="1">Add Machine</button></form></details><?php endif; ?>
 </div></div></main>
 <?php include $machineDashboardDir . '/footer.php'; ?>
