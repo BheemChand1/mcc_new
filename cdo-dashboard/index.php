@@ -293,39 +293,27 @@ $chemicalScorePrev = $chemActivePrev ? round(array_sum($chemActivePrev) / count(
 /* ------------------------------------------------------------------ */
 $machineTables = [];
 if ($hasNormalMachine) {
-    $machineTables[] = 'mcc_normal_machine_report';
+    $machineTables[] = 'NORMAL';
 }
 if ($hasIntensiveMachine) {
-    $machineTables[] = 'mcc_intensive_machine_report';
+    $machineTables[] = 'INTENSIVE';
 }
 if ($hasDcMachine) {
-    $machineTables[] = 'dc_mcc_machine_report';
+    $machineTables[] = 'DC';
 }
 if ($hasPrtMachine) {
-    $machineTables[] = 'mcc_prt_machine_report';
+    $machineTables[] = 'PRT';
 }
 if ($hasPantryMachine) {
-    $machineTables[] = 'mcc_intensive_pantry_machine_report';
+    $machineTables[] = 'PANTRY';
 }
 if ($hasVandeMachine) {
-    $machineTables[] = 'mcc_vb_machine_report';
+    $machineTables[] = 'VB';
 }
 
-$mccMachine = function (string $table, string $from, string $to) use ($pdo, $stationId): float {
-    try {
-        $st = $pdo->prepare("
-            SELECT COUNT(*) AS total,
-                   SUM(CASE WHEN UPPER(used_status) = 'Y' THEN 1 ELSE 0 END) AS ok
-            FROM {$table}
-            WHERE station_id = :sid AND report_date BETWEEN :f AND :t
-        ");
-        $st->execute([':sid' => $stationId, ':f' => $from, ':t' => $to]);
-        $r = $st->fetch(PDO::FETCH_ASSOC);
-        if ($r && intval($r['total']) > 0) {
-            return round(min(100.0, (intval($r['ok']) / intval($r['total'])) * 100), 1);
-        }
-    } catch (Exception $e) {}
-    return 0.0;
+$mccMachine = function (string $type, string $from, string $to) use ($pdo, $stationId): float {
+    require_once __DIR__ . '/../includes/MachineReports.php';
+    return (new MachineReports($pdo))->summary((int)$stationId, $type, $from, $to)['score'];
 };
 
 $machScores = []; $machScoresPrev = [];

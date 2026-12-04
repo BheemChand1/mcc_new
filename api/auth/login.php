@@ -78,6 +78,16 @@ try {
         exit();
     }
 
+    // Shared machine APIs use the authenticated session, never a posted auditor ID.
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = (int)$user['user_id'];
+    $_SESSION['station_id'] = (int)$user['station_id'];
+    $_SESSION['role'] = $userRole;
+    $_SESSION['username'] = $user['username'];
+    $_SESSION['user_name'] = $user['user_name'];
+
+
     // Login successful
     http_response_code(200);
     echo json_encode([

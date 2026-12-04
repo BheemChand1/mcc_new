@@ -16,32 +16,32 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $action = trim($_POST['action'] ?? '');
 $table = trim($_POST['table'] ?? '');
 $tokenId = trim($_POST['token_id'] ?? '');
+require_once __DIR__ . '/../includes/machine_config.php';
+if ($table === 'mcc_machine_report') {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'Edit machine inspections through the machine report page.']);
+    exit;
+}
 
 $allowedTables = [
     'mcc_chemical_report',
     'dc_mcc_chemical_report',
-    'dc_mcc_machine_report',
     'dc_mcc_report',
     'mcc_cleanliness_report',
     'mcc_intensive_chemical_report',
-    'mcc_intensive_machine_report',
     'mcc_intensive_pantry_chemical_report',
-    'mcc_intensive_pantry_machine_report',
     'mcc_intensive_pantry_report',
     'mcc_intensive_scorecard_2_report',
     'mcc_intensive_scorecard_report',
     'mcc_manpower_log',
     'mcc_normal_chemical_report',
-    'mcc_normal_machine_report',
     'mcc_normal_scorecard_report',
     'mcc_photo_report',
     'mcc_prt_chemical_report',
-    'mcc_prt_machine_report',
     'mcc_prt_scorecard_report',
     'mcc_surprise_pit_office_report',
     'mcc_surprise_pf_trains_report',
     'mcc_vb_chemical_report',
-    'mcc_vb_machine_report',
     'mcc_vb_scorecard_report'
 ];
 

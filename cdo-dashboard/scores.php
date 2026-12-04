@@ -316,89 +316,9 @@ function getChemicalSummary($stationId, $year, $month) {
  */
 function getMachineSummary($stationId, $year, $month) {
     global $pdo;
-    $month = str_pad($month, 2, '0', STR_PAD_LEFT);
-    $daysInMonth = cal_days_in_month(CAL_GREGORIAN, intval($month), intval($year));
-
-    try {
-        $machStmt = $pdo->prepare("SELECT id FROM mcc_normal_machine_param WHERE station_id = :station_id");
-        $machStmt->execute(['station_id' => $stationId]);
-        $machinesList = $machStmt->fetchAll(PDO::FETCH_COLUMN);
-
-        $shiftStmt = $pdo->prepare("SELECT id FROM mcc_normal_machine_shifts WHERE station_id = :station_id");
-        $shiftStmt->execute(['station_id' => $stationId]);
-        $shiftsList = $shiftStmt->fetchAll(PDO::FETCH_COLUMN);
-
-        if (empty($machinesList) || empty($shiftsList)) return ['score' => 0.0, 'penalty' => 0.0];
-
-        // Fetch targets
-        $targetsMap = [];
-        $targetsStmt = $pdo->prepare("
-            SELECT machine_id, shift_id, nominated_area, penalty_amount FROM mcc_normal_machine_target 
-            WHERE station_id = :station_id AND target_month = :target_month
-        ");
-        $targetsStmt->execute(['station_id' => $stationId, 'target_month' => "$year-$month-01"]);
-        foreach ($targetsStmt->fetchAll() as $row) {
-            $targetsMap[$row['machine_id']][$row['shift_id']] = [
-                'nominated_area' => $row['nominated_area'],
-                'penalty_amount' => floatval($row['penalty_amount'] ?? 0.0)
-            ];
-        }
-
-        // Fetch reports
-        $reportsStmt = $pdo->prepare("
-            SELECT report_date, parameter_id AS machine_id, shift_id, used_status FROM mcc_normal_machine_report 
-            WHERE station_id = :station_id AND YEAR(report_date) = :year AND MONTH(report_date) = :month
-        ");
-        $reportsStmt->execute(['station_id' => $stationId, 'year' => $year, 'month' => intval($month)]);
-        $reportsRows = $reportsStmt->fetchAll();
-
-        $reportsMap = [];
-        $daysWithReports = [];
-        foreach ($reportsRows as $row) {
-            $date = $row['report_date'];
-            $reportsMap[$date][$row['machine_id']][$row['shift_id']] = $row['used_status'];
-            $daysWithReports[$date] = true;
-        }
-
-        $sumDailyScores = 0.0;
-        $totalMonthlyPenalty = 0.0;
-        $daysLogged = 0;
-
-        for ($d = 1; $d <= $daysInMonth; $d++) {
-            $dayStr = str_pad($d, 2, '0', STR_PAD_LEFT);
-            $dateStr = "$year-$month-$dayStr";
-
-            if (!isset($daysWithReports[$dateStr])) continue;
-
-            $daysLogged++;
-            $dayNominated = 0;
-            $dayOperated = 0;
-            $dayPenalty = 0.0;
-
-            foreach ($machinesList as $mId) {
-                foreach ($shiftsList as $sId) {
-                    $isNominated = ($targetsMap[$mId][$sId]['nominated_area'] ?? 'N') === 'Y';
-                    if ($isNominated) {
-                        $dayNominated++;
-                        if (($reportsMap[$dateStr][$mId][$sId] ?? '-') === 'Y') {
-                            $dayOperated++;
-                        } else {
-                            $dayPenalty += $targetsMap[$mId][$sId]['penalty_amount'] ?? 0.0;
-                        }
-                    }
-                }
-            }
-            $dayScore = $dayNominated > 0 ? ($dayOperated / $dayNominated) * 100.0 : 100.0;
-            $sumDailyScores += $dayScore;
-            $totalMonthlyPenalty += $dayPenalty;
-        }
-        return [
-            'score' => $daysLogged > 0 ? round($sumDailyScores / $daysLogged, 2) : 0.0,
-            'penalty' => $totalMonthlyPenalty > 0 ? $totalMonthlyPenalty : 0.0
-        ];
-    } catch (Exception $e) {
-        return ['score' => 0.0, 'penalty' => 0.0];
-    }
+    require_once __DIR__ . '/../includes/MachineReports.php';
+    $first = MachineReports::date(sprintf('%04d-%02d-01', $year, $month));
+    return (new MachineReports($pdo))->summary((int)$stationId, 'NORMAL', $first, date('Y-m-t', strtotime($first)));
 }
 
 /**
@@ -1522,89 +1442,9 @@ function getPRTChemicalScore($stationId, $year, $month) {
  */
 function getIntensiveMachineSummary($stationId, $year, $month) {
     global $pdo;
-    $month = str_pad($month, 2, '0', STR_PAD_LEFT);
-    $daysInMonth = cal_days_in_month(CAL_GREGORIAN, intval($month), intval($year));
-
-    try {
-        $machStmt = $pdo->prepare("SELECT id FROM mcc_intensive_machine_param WHERE station_id = :station_id");
-        $machStmt->execute(['station_id' => $stationId]);
-        $machinesList = $machStmt->fetchAll(PDO::FETCH_COLUMN);
-
-        $shiftStmt = $pdo->prepare("SELECT id FROM mcc_intensive_machine_shifts WHERE station_id = :station_id");
-        $shiftStmt->execute(['station_id' => $stationId]);
-        $shiftsList = $shiftStmt->fetchAll(PDO::FETCH_COLUMN);
-
-        if (empty($machinesList) || empty($shiftsList)) return ['score' => 0.0, 'penalty' => 0.0];
-
-        // Fetch targets
-        $targetsMap = [];
-        $targetsStmt = $pdo->prepare("
-            SELECT machine_id, shift_id, nominated_area, penalty_amount FROM mcc_intensive_machine_target 
-            WHERE station_id = :station_id AND target_month = :target_month
-        ");
-        $targetsStmt->execute(['station_id' => $stationId, 'target_month' => "$year-$month-01"]);
-        foreach ($targetsStmt->fetchAll() as $row) {
-            $targetsMap[$row['machine_id']][$row['shift_id']] = [
-                'nominated_area' => $row['nominated_area'],
-                'penalty_amount' => floatval($row['penalty_amount'] ?? 0.0)
-            ];
-        }
-
-        // Fetch reports
-        $reportsStmt = $pdo->prepare("
-            SELECT report_date, parameter_id AS machine_id, shift_id, used_status FROM mcc_intensive_machine_report 
-            WHERE station_id = :station_id AND YEAR(report_date) = :year AND MONTH(report_date) = :month
-        ");
-        $reportsStmt->execute(['station_id' => $stationId, 'year' => $year, 'month' => intval($month)]);
-        $reportsRows = $reportsStmt->fetchAll();
-
-        $reportsMap = [];
-        $daysWithReports = [];
-        foreach ($reportsRows as $row) {
-            $date = $row['report_date'];
-            $reportsMap[$date][$row['machine_id']][$row['shift_id']] = $row['used_status'];
-            $daysWithReports[$date] = true;
-        }
-
-        $sumDailyScores = 0.0;
-        $totalMonthlyPenalty = 0.0;
-        $daysLogged = 0;
-
-        for ($d = 1; $d <= $daysInMonth; $d++) {
-            $dayStr = str_pad($d, 2, '0', STR_PAD_LEFT);
-            $dateStr = "$year-$month-$dayStr";
-
-            if (!isset($daysWithReports[$dateStr])) continue;
-
-            $daysLogged++;
-            $dayNominated = 0;
-            $dayOperated = 0;
-            $dayPenalty = 0.0;
-
-            foreach ($machinesList as $mId) {
-                foreach ($shiftsList as $sId) {
-                    $isNominated = ($targetsMap[$mId][$sId]['nominated_area'] ?? 'N') === 'Y';
-                    if ($isNominated) {
-                        $dayNominated++;
-                        if (($reportsMap[$dateStr][$mId][$sId] ?? '-') === 'Y') {
-                            $dayOperated++;
-                        } else {
-                            $dayPenalty += floatval($targetsMap[$mId][$sId]['penalty_amount'] ?? 0.0);
-                        }
-                    }
-                }
-            }
-            $dayScore = $dayNominated > 0 ? ($dayOperated / $dayNominated) * 100.0 : 100.0;
-            $sumDailyScores += $dayScore;
-            $totalMonthlyPenalty += $dayPenalty;
-        }
-        return [
-            'score' => $daysLogged > 0 ? round($sumDailyScores / $daysLogged, 2) : 0.0,
-            'penalty' => $totalMonthlyPenalty
-        ];
-    } catch (Exception $e) {
-        return ['score' => 0.0, 'penalty' => 0.0];
-    }
+    require_once __DIR__ . '/../includes/MachineReports.php';
+    $first = MachineReports::date(sprintf('%04d-%02d-01', $year, $month));
+    return (new MachineReports($pdo))->summary((int)$stationId, 'INTENSIVE', $first, date('Y-m-t', strtotime($first)));
 }
 
 function getIntensiveMachineScore($stationId, $year, $month) {
@@ -1617,95 +1457,9 @@ function getIntensiveMachineScore($stationId, $year, $month) {
  */
 function getPLDCMachineSummary($stationId, $year, $month) {
     global $pdo;
-    $month = str_pad($month, 2, '0', STR_PAD_LEFT);
-    $daysInMonth = cal_days_in_month(CAL_GREGORIAN, intval($month), intval($year));
-
-    try {
-        $machStmt = $pdo->prepare("SELECT id FROM dc_mcc_machine_param WHERE station_id = :station_id");
-        $machStmt->execute(['station_id' => $stationId]);
-        $machinesList = $machStmt->fetchAll(PDO::FETCH_COLUMN);
-
-        $shiftStmt = $pdo->prepare("SELECT id FROM dc_mcc_machine_shifts WHERE station_id = :station_id");
-        $shiftStmt->execute(['station_id' => $stationId]);
-        $shiftsList = $shiftStmt->fetchAll(PDO::FETCH_COLUMN);
-
-        if (empty($machinesList) || empty($shiftsList)) return ['score' => 0.0, 'penalty' => 0.0];
-
-        // Fetch targets
-        $targetsMap = [];
-        $targetsStmt = $pdo->prepare("
-            SELECT machine_id, shift_id, nominated_area, penalty_amount FROM dc_mcc_machine_target 
-            WHERE station_id = :station_id AND target_month = :target_month
-        ");
-        $targetsStmt->execute(['station_id' => $stationId, 'target_month' => "$year-$month-01"]);
-        foreach ($targetsStmt->fetchAll() as $row) {
-            $targetsMap[$row['machine_id']][$row['shift_id']] = [
-                'nominated_area' => $row['nominated_area'],
-                'penalty_amount' => floatval($row['penalty_amount'] ?? 0.0)
-            ];
-        }
-
-        // Fetch reports
-        $reportsStmt = $pdo->prepare("
-            SELECT report_date, parameter_id AS machine_id, shift_id, used_status FROM dc_mcc_machine_report 
-            WHERE station_id = :station_id AND YEAR(report_date) = :year AND MONTH(report_date) = :month
-        ");
-        $reportsStmt->execute(['station_id' => $stationId, 'year' => $year, 'month' => intval($month)]);
-        $reportsRows = $reportsStmt->fetchAll();
-
-        $reportsMap = [];
-        $daysWithReports = [];
-        foreach ($reportsRows as $row) {
-            $date = $row['report_date'];
-            $reportsMap[$date][$row['machine_id']][$row['shift_id']] = $row['used_status'];
-            $daysWithReports[$date] = true;
-        }
-
-        $sumDailyScores = 0.0;
-        $totalMonthlyPenalty = 0.0;
-        $daysLogged = 0;
-
-        for ($d = 1; $d <= $daysInMonth; $d++) {
-            $dayStr = str_pad($d, 2, '0', STR_PAD_LEFT);
-            $dateStr = "$year-$month-$dayStr";
-
-            $hasReport = isset($daysWithReports[$dateStr]);
-            if ($hasReport) {
-                $daysLogged++;
-            } else {
-                continue;
-            }
-
-            $dayNominated = 0;
-            $dayOperated = 0;
-            $dayPenalty = 0.0;
-
-            foreach ($machinesList as $mId) {
-                foreach ($shiftsList as $sId) {
-                    $nomArea = $targetsMap[$mId][$sId]['nominated_area'] ?? '';
-                    $isNominated = !empty($nomArea) && strtoupper($nomArea) !== 'N' && $nomArea !== '-';
-                    if ($isNominated) {
-                        $dayNominated++;
-                        $status = $reportsMap[$dateStr][$mId][$sId] ?? '-';
-                        if ($status === 'Y') {
-                            $dayOperated++;
-                        } else {
-                            $dayPenalty += floatval($targetsMap[$mId][$sId]['penalty_amount'] ?? 0.0);
-                        }
-                    }
-                }
-            }
-            $dayScore = $dayNominated > 0 ? ($dayOperated / $dayNominated) * 100.0 : 100.0;
-            $sumDailyScores += $dayScore;
-            $totalMonthlyPenalty += $dayPenalty;
-        }
-        return [
-            'score' => $daysLogged > 0 ? round($sumDailyScores / $daysLogged, 2) : 0.0,
-            'penalty' => $totalMonthlyPenalty
-        ];
-    } catch (Exception $e) {
-        return ['score' => 0.0, 'penalty' => 0.0];
-    }
+    require_once __DIR__ . '/../includes/MachineReports.php';
+    $first = MachineReports::date(sprintf('%04d-%02d-01', $year, $month));
+    return (new MachineReports($pdo))->summary((int)$stationId, 'DC', $first, date('Y-m-t', strtotime($first)));
 }
 
 function getPLDCMachineScore($stationId, $year, $month) {
@@ -2045,77 +1799,8 @@ function getVandeBharatChemicalScore($stationId, $year, $month) {
  */
 function getVandeBharatMachineScore($stationId, $year, $month) {
     global $pdo;
-    $month = str_pad($month, 2, '0', STR_PAD_LEFT);
-    $daysInMonth = cal_days_in_month(CAL_GREGORIAN, intval($month), intval($year));
-    $targetMonthDate = "$year-$month-01";
-
-    try {
-        $shiftsStmt = $pdo->prepare("SELECT id FROM mcc_vb_machine_shifts WHERE station_id = :station_id");
-        $shiftsStmt->execute(['station_id' => $stationId]);
-        $shifts = $shiftsStmt->fetchAll(PDO::FETCH_COLUMN);
-
-        $machinesStmt = $pdo->prepare("SELECT id FROM mcc_vb_machine_param WHERE station_id = :station_id");
-        $machinesStmt->execute(['station_id' => $stationId]);
-        $machines = $machinesStmt->fetchAll(PDO::FETCH_COLUMN);
-
-        $targetsStmt = $pdo->prepare("
-            SELECT machine_id, shift_id, nominated_area, penalty_amount 
-            FROM mcc_vb_machine_target 
-            WHERE station_id = :station_id AND target_month = :target_month
-        ");
-        $targetsStmt->execute(['station_id' => $stationId, 'target_month' => $targetMonthDate]);
-        $targetsMap = [];
-        while ($row = $targetsStmt->fetch()) {
-            $targetsMap[$row['machine_id']][$row['shift_id']] = $row['nominated_area'];
-        }
-
-        $reportsStmt = $pdo->prepare("
-            SELECT report_date, parameter_id AS machine_id, shift_id, used_status 
-            FROM mcc_vb_machine_report 
-            WHERE station_id = :station_id AND YEAR(report_date) = :year AND MONTH(report_date) = :month
-        ");
-        $reportsStmt->execute(['station_id' => $stationId, 'year' => $year, 'month' => intval($month)]);
-        $reportsRows = $reportsStmt->fetchAll();
-
-        $reportsMap = [];
-        $daysWithReports = [];
-        foreach ($reportsRows as $row) {
-            $date = $row['report_date'];
-            $reportsMap[$date][$row['machine_id']][$row['shift_id']] = $row['used_status'];
-            $daysWithReports[$date] = true;
-        }
-
-        if (empty($daysWithReports)) {
-            return 0.0;
-        }
-
-        $sumDailyScores = 0.0;
-        for ($d = 1; $d <= $daysInMonth; $d++) {
-            $dayStr = str_pad($d, 2, '0', STR_PAD_LEFT);
-            $dateStr = "$year-$month-$dayStr";
-            $dayScore = 0.0;
-            if (isset($daysWithReports[$dateStr])) {
-                $dayNominated = 0;
-                $dayOperated = 0;
-                foreach ($machines as $mId) {
-                    foreach ($shifts as $sId) {
-                        $isNom = ($targetsMap[$mId][$sId] ?? 'N') === 'Y';
-                        if ($isNom) {
-                            $dayNominated++;
-                            if (($reportsMap[$dateStr][$mId][$sId] ?? '-') === 'Y') {
-                                $dayOperated++;
-                            }
-                        }
-                    }
-                }
-                $dayScore = $dayNominated > 0 ? ($dayOperated / $dayNominated) * 100.0 : 100.0;
-            }
-            $sumDailyScores += $dayScore;
-        }
-
-        return $daysInMonth > 0 ? round($sumDailyScores / $daysInMonth, 2) : 0.0;
-    } catch (Exception $e) {
-        return 0.0;
-    }
+    require_once __DIR__ . '/../includes/MachineReports.php';
+    $first = MachineReports::date(sprintf('%04d-%02d-01', $year, $month));
+    return (new MachineReports($pdo))->summary((int)$stationId, 'VB', $first, date('Y-m-t', strtotime($first)))['score'];
 }
 ?>

@@ -26,30 +26,38 @@ $shiftId = intval($_POST['shift_id'] ?? 0);
 $categoryId = intval($_POST['category_id'] ?? 0);
 $reportId = intval($_POST['report_id'] ?? 0);
 
+require_once __DIR__ . '/../includes/MachineReports.php';
+if ($table === 'mcc_machine_report') {
+    try {
+        if (empty($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'CDO') throw new RuntimeException('Only CDO users can approve inspections.');
+        if (empty($_SESSION['machine_csrf']) || !hash_equals($_SESSION['machine_csrf'], (string)($_POST['csrf'] ?? ''))) throw new RuntimeException('Session expired. Refresh and try again.');
+        (new MachineReports($pdo))->approve((int)$stationId, MachineReports::type((string)($_POST['report_type'] ?? '')), $tokenId);
+        echo json_encode(['success' => true, 'isApproved' => 1]);
+    } catch (InvalidArgumentException|RuntimeException $e) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => $e instanceof PDOException ? 'Could not approve the inspection.' : $e->getMessage()]);
+    }
+    exit;
+}
+
 $allowedTables = [
     'mcc_chemical_report',
     'dc_mcc_chemical_report',
-    'dc_mcc_machine_report',
     'dc_mcc_report',
     'mcc_cleanliness_report',
     'mcc_intensive_chemical_report',
-    'mcc_intensive_machine_report',
     'mcc_intensive_pantry_chemical_report',
-    'mcc_intensive_pantry_machine_report',
     'mcc_intensive_pantry_report',
     'mcc_intensive_scorecard_2_report',
     'mcc_intensive_scorecard_report',
     'mcc_manpower_log',
     'mcc_normal_chemical_report',
-    'mcc_normal_machine_report',
     'mcc_normal_scorecard_report',
     'mcc_photo_report',
     'mcc_prt_chemical_report',
-    'mcc_prt_machine_report',
     'mcc_prt_scorecard_report',
     'mcc_surprise_reports',
     'mcc_vb_chemical_report',
-    'mcc_vb_machine_report',
     'mcc_vb_scorecard_report'
 ];
 

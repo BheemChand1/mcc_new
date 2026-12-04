@@ -156,25 +156,19 @@ $totalPending = 0;
 $sheetTables = [
     ['table' => 'mcc_normal_scorecard_report', 'name' => 'Normal Scorecard', 'url' => 'normal-report.php'],
     ['table' => 'mcc_normal_chemical_report', 'name' => 'Normal Chemical', 'url' => 'chemical-report.php'],
-    ['table' => 'mcc_normal_machine_report', 'name' => 'Normal Machine', 'url' => 'machine-report.php'],
     ['table' => 'mcc_intensive_scorecard_report', 'name' => 'Intensive Scorecard', 'url' => 'intensive-report.php'],
     ['table' => 'mcc_intensive_scorecard_2_report', 'name' => 'Intensive Scorecard 2', 'url' => 'intensive_scorecard_2.php'],
     ['table' => 'mcc_intensive_chemical_report', 'name' => 'Intensive Chemical', 'url' => 'intensive-chemical-report.php'],
-    ['table' => 'mcc_intensive_machine_report', 'name' => 'Intensive Machine', 'url' => 'machine-report-intensive.php'],
     ['table' => 'dc_mcc_report', 'name' => 'DC Scorecard', 'url' => 'DC-Scorecard.php'],
     ['table' => 'dc_mcc_chemical_report', 'name' => 'DC Chemical', 'url' => 'dc-chemical.php'],
-    ['table' => 'dc_mcc_machine_report', 'name' => 'DC Machine', 'url' => 'dc-machine.php'],
     ['table' => 'mcc_prt_scorecard_report', 'name' => 'PRT Scorecard', 'url' => 'Platform-Return-TrainsScorecard.php'],
     ['table' => 'mcc_prt_chemical_report', 'name' => 'PRT Chemical', 'url' => 'Platform-Return-Chemical.php'],
-    ['table' => 'mcc_prt_machine_report', 'name' => 'PRT Machine', 'url' => 'Platform-Return-Machine.php'],
     ['table' => 'mcc_intensive_pantry_report', 'name' => 'Pantry Scorecard', 'url' => 'intensive_pantry_scorecard.php'],
     ['table' => 'mcc_intensive_pantry_chemical_report', 'name' => 'Pantry Chemical', 'url' => 'pantry-chemical.php'],
-    ['table' => 'mcc_intensive_pantry_machine_report', 'name' => 'Pantry Machine', 'url' => 'pantry-machine.php'],
     ['table' => 'mcc_surprise_pit_office_report', 'name' => 'Surprise Pit & Office', 'url' => 'surprise-pit-office.php'],
     ['table' => 'mcc_surprise_pf_trains_report', 'name' => 'Surprise PF Trains', 'url' => 'surprise-pf-trains.php'],
     ['table' => 'mcc_vb_scorecard_report', 'name' => 'Vande Bharat Scorecard', 'url' => 'vande-bharat-report.php'],
     ['table' => 'mcc_vb_chemical_report', 'name' => 'Vande Bharat Chemical', 'url' => 'vande-bharat-chemical.php'],
-    ['table' => 'mcc_vb_machine_report', 'name' => 'Vande Bharat Machine', 'url' => 'vande-bharat-machine.php'],
     ['table' => 'mcc_cleanliness_report', 'name' => 'Cleanliness Sheet', 'url' => 'cleanliness.php'],
 ];
 
@@ -219,6 +213,23 @@ foreach ($sheetTables as $st) {
         // Table may not exist or empty
     }
 }
+
+require_once __DIR__ . '/../includes/MachineReports.php';
+$machineService = new MachineReports($pdo);
+foreach (machineTypes() as $machineType => $machineInfo) {
+    foreach ($machineService->sheets((int)$stationId, $machineType, $rangeStart, $rangeEnd, (int)$auditorId) as $machineSheet) {
+        $isApp = (int)$machineSheet['isApproved'];
+        $totalSubmitted++;
+        if ($isApp) $totalApproved++; else $totalPending++;
+        $mySheets[] = [
+            'token_id' => $machineSheet['token_id'], 'train_no' => $machineSheet['train_no'] ?? 'Depot',
+            'report_date' => $machineSheet['report_date'], 'module_name' => $machineInfo['label'] . ' Machine',
+            'table' => 'mcc_machine_report', 'isApproved' => $isApp,
+            'view_url' => $machineInfo['file'] . '?from_date=' . $machineSheet['report_date'] . '&to_date=' . $machineSheet['report_date'] . '&token_id=' . urlencode($machineSheet['token_id'])
+        ];
+    }
+}
+
 
 // Sort mySheets by report_date descending
 usort($mySheets, function($a, $b) {

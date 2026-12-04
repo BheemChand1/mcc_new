@@ -6,6 +6,101 @@ This file is the working reference for future MCC Portal changes. The authoritat
 
 The SQL dump should be checked before adding or changing queries, reports, APIs, or dashboard calculations.
 
+## Shared machine reports (December 2026)
+
+The train-wise machine workflow uses three tables: `mcc_machine`,
+`mcc_machine_report`, and `mcc_machine_target`. There is no machine/report-type
+mapping table. Each machine has its own `station_id` and `report_type`.
+Machine numbers are unique within a station and report type. The same number
+can exist for another station or another type without merging those machines.
+
+Machine reports always use these tables. There is no enable/disable switch,
+old machine workflow, or historical machine-report import.
+
+Database setup:
+
+1. Import `database/migrations/20261204_shared_machines.sql` in the database
+   configured by `connection.php`. This single file creates the three new tables
+   and copies the old machine inventories with their station and report type.
+   Only after validating the inventory does it delete the 24 old machine tables.
+   Old reports, targets and shifts are discarded; the machine masters are kept
+   in `mcc_machine`. New-table data is kept if the file is imported again.
+   The migration also upgrades an earlier `mcc_machine` without `report_type`
+   and remaps existing new-system report/target references where needed. An
+   ambiguous or conflicting inventory stops cleanup instead of discarding it.
+   If the old machine tables were already deleted by an earlier migration,
+   restore their parameter/master tables from backup before this import to
+   recover the old machine inventory. Deleted data cannot be recreated by SQL.
+2. Log in as CDO, open Machine Target, and review the imported machines. Configure
+   Required Y/N, penalty amount and effective date for each report type.
+3. Update the mobile client to use the machine API contract below, then test a
+   train inspection and a Depot Cleaning inspection.
+
+`report_type` is one of `NORMAL`, `INTENSIVE`, `PANTRY`, `PRT`, `VB`, `DC`.
+Train reports require `train_no`; DC stores `NULL`. `shift_id` is optional and,
+when present, is `1`, `2`, or `3` (not IDs from a shift master table).
+One token identifies one inspection with a fixed date, train and optional shift.
+A repeated train visit or a different shift needs a different token. Different
+report types may use the same inspection token. Each machine occurs once per
+station/report type/token. Include all required machine values when submitting;
+omit optional machines that have not been answered. Only Y/N values are stored.
+
+The CDO, auditor and editor machine pages now share the same implementation.
+Auditors read/edit only their own inspections; editors can edit station reports;
+only CDO can approve. Approved inspections are locked. Viewers cannot edit,
+approve or print, and target-navigation buttons remain hidden for them.
+
+The target table supports date ranges and optional shift overrides. A
+shift-specific target takes priority over the general target. Each new report
+row snapshots its target, required status and penalty rate. Later target edits
+therefore do not change already submitted inspections. Penalties apply once per
+required machine marked N, per inspection. An inspection with no required
+machines has score 100%. Monthly/daily scores are weighted by required machine
+uses, rather than by calendar days or the number of trains.
+
+Machine API contract:
+
+- Log in through `api/auth/login.php` and retain the PHP session cookie. Identity
+  and station come from the authenticated session, not posted auditor IDs.
+- `api/machine/index.php?action=list&report_type=NORMAL&date=2026-12-04`
+  returns saved inspections, station trains, and the optional shifts. For DC,
+  the train list is empty. Existing `get_shifts.php` / `fetch_shift.php` machine
+  routes return this inspection-list response.
+- `action=parameters` accepts `report_type`, `date`, optional `shift_id`, and
+  optional `token_id`. It returns machines for the selected station and type, requirements,
+  penalties and any saved Y/N values. Existing machine parameter routes delegate
+  here too. Use the new shared `machine_id` values, not IDs from old param tables.
+- `action=submit` requires POST with `Content-Type: application/json`. The
+  corresponding existing `submit_parameters.php` routes delegate here too.
+
+Example submission:
+
+```json
+{
+  "report_type": "NORMAL",
+  "report_date": "2026-12-04",
+  "train_no": "12601",
+  "token_id": "TRAIN-INSPECTION-001",
+  "shift_id": null,
+  "values": [
+    {"machine_id": 1, "operated": "Y"},
+    {"machine_id": 2, "operated": "N"}
+  ]
+}
+```
+
+Omit `token_id` to generate a new token, then reuse the returned token on retries
+and edits. Supply a stable client-generated token if a create request may be
+retried after a connection failure. For DC, set `report_type` to `DC` and omit
+`train_no`. Supply the same date, train, shift and machine list when editing a
+saved inspection. Optional machines may be omitted only during initial creation.
+
+Verification: `tests/machine_reports_test.php` runs against a disposable local
+MariaDB server on port 33316. It requires
+`MCC_MACHINE_TEST_DSN=mysql:host=127.0.0.1;port=33316;charset=utf8mb4`; it refuses
+other destinations and creates a uniquely named test database. It never loads
+`connection.php` or accesses the configured application database.
+
 ## Project overview
 
 MCC is a PHP 8.3 / MySQL application for mechanized cleaning operations in railway coaching depots. It manages stations, users, trains, coaches, employees, attendance, manpower, chemicals, equipment, inspections, scorecards, penalties, billing, approvals, and dashboards.
@@ -145,18 +240,17 @@ Equipment master/log tables:
 - `mcc_equipment_master`
 - `mcc_equipment_daily_log`
 
-Each machine family generally has four tables: parameters, shifts, targets, and reports.
+All machine report types use these three tables:
 
-| Family | Tables |
+| Table | Purpose |
 |---|---|
-| Normal | `mcc_normal_machine_param`, `mcc_normal_machine_shifts`, `mcc_normal_machine_target`, `mcc_normal_machine_report` |
-| Intensive | `mcc_intensive_machine_param`, `mcc_intensive_machine_shifts`, `mcc_intensive_machine_target`, `mcc_intensive_machine_report` |
-| Intensive pantry | `mcc_intensive_pantry_machine_param`, `mcc_intensive_pantry_machine_shifts`, `mcc_intensive_pantry_machine_target`, `mcc_intensive_pantry_machine_report` |
-| Platform return | `mcc_prt_machine_param`, `mcc_prt_machine_shifts`, `mcc_prt_machine_target`, `mcc_prt_machine_report` |
-| Vande Bharat | `mcc_vb_machine_param`, `mcc_vb_machine_shifts`, `mcc_vb_machine_target`, `mcc_vb_machine_report` |
-| DC | `dc_mcc_machine_param`, `dc_mcc_machine_shifts`, `dc_mcc_machine_target`, `dc_mcc_machine_report` |
+| `mcc_machine` | Machine inventory with station and report type |
+| `mcc_machine_report` | Train/depot inspection machine Y/N values |
+| `mcc_machine_target` | Required-machine settings and penalty rates by report type |
 
-Machine report rows commonly use `parameter_id`, `shift_id`, `station_id`, `report_date`, `token_id`, `used_status`, `isApproved`, and `audit_by`.
+There is no machine mapping table. Optional shifts are stored directly as 1, 2,
+3 or NULL. Reports use `machine_id`, `report_type`, `station_id`, `train_no`,
+`report_date`, `token_id`, `used_status`, `isApproved` and `audit_by`.
 
 ### Scorecards and inspections
 
