@@ -48,7 +48,7 @@ final class MachineReports
     }
 
     /** Persist a complete inspection atomically, with its target/penalty snapshot. */
-    public function save(int $station, string $type, array $data, ?int $actor, string $role): string
+    public function save(int $station, string $type, array $data, ?int $actor, string $role, bool $allowCreate = true): string
     {
         self::type($type);
         if (!in_array($role, ['CDO', 'EDITOR', 'AUDITOR'], true)) throw new RuntimeException('You cannot submit machine reports.');
@@ -79,6 +79,7 @@ final class MachineReports
             $q = $this->db->prepare('SELECT * FROM mcc_machine_report WHERE station_id = ? AND report_type = ? AND token_id = ? FOR UPDATE');
             $q->execute([$station, $type, $token]);
             $existing = $q->fetchAll(PDO::FETCH_ASSOC);
+            if (!$existing && !$allowCreate) throw new RuntimeException('New machine reports cannot be created from the dashboard.');
             foreach ($existing as $row) {
                 if ($role === 'AUDITOR' && (int)$row['audit_by'] !== $actor) throw new RuntimeException('You can only edit your own inspections.');
                 if ((int)$row['isApproved'] === 1) throw new RuntimeException('Approved inspections cannot be edited.');

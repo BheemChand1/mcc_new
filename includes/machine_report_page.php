@@ -27,18 +27,17 @@ try {
             $payload = $_POST;
             $payload['values'] = $values;
             $payload['auditor_name'] = $_SESSION['user_name'] ?? $_SESSION['username'] ?? '';
-            $savedToken = $machineService->save($machineStation, $machineType, $payload, $machineActor, $machineRole);
+            $savedToken = $machineService->save($machineStation, $machineType, $payload, $machineActor, $machineRole, false);
             $machineMessage = 'Inspection saved: ' . $savedToken;
             $fromDate = min($fromDate, $payload['report_date']); $toDate = max($toDate, $payload['report_date']);
         }
     }
     $machineSheets = $machineService->sheets($machineStation, $machineType, $fromDate, $toDate, $machineOwner);
     if (!empty($_GET['token_id'])) $machineSheets = array_values(array_filter($machineSheets, static fn($sheet) => $sheet['token_id'] === (string)$_GET['token_id']));
-    $machineInventory = $machineService->machines($machineStation, $machineType);
 } catch (InvalidArgumentException|RuntimeException $e) {
-    $machineError = $e instanceof PDOException ? 'Machine data is unavailable. Apply the shared-machine migration before enabling it.' : $e->getMessage();
+    $machineError = $e instanceof PDOException ? 'Machine data is unavailable. Check that the machine database migration is installed.' : $e->getMessage();
     $fromDate = $fromDate ?? date('Y-m-d'); $toDate = $toDate ?? date('Y-m-d');
-    $machineSheets = []; $machineInventory = [];
+    $machineSheets = [];
 }
 $pageTitle = $machineInfo['label'] . ' Machine Reports | MCC';
 include $machineDashboardDir . '/header.php';
@@ -59,24 +58,6 @@ $mh = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8')
         <?php endif; ?>
         <?php if ($machineRole !== 'VIEWER'): ?><button type="button" class="btn-print" onclick="window.print()">Print</button><?php endif; ?>
     </form>
-    <?php if ($canMachineEdit && $machineInventory): ?>
-    <details class="no-print mb-4"><summary class="btn btn-primary">New <?= $machineType === 'DC' ? 'depot' : 'train' ?> inspection</summary>
-        <form method="post" class="card card-body mt-2">
-            <input type="hidden" name="csrf" value="<?= $mh($_SESSION['machine_csrf']) ?>">
-            <div class="d-flex flex-wrap gap-3 mb-3">
-                <label>Date <input class="form-control" type="date" name="report_date" value="<?= date('Y-m-d') ?>" required></label>
-                <?php if ($machineType !== 'DC'): ?><label>Train No <input class="form-control" name="train_no" maxlength="30" required></label><?php endif; ?>
-                <label>Shift (optional)<select class="form-select" name="shift_id"><option value="">No shift</option><option>1</option><option>2</option><option>3</option></select></label>
-                <label>Inspection token (optional)<input class="form-control" name="token_id" maxlength="100" pattern="[A-Za-z0-9_-]+"><small>Leave empty to create a new inspection.</small></label>
-            </div>
-            <table class="report-table"><thead><tr><th>Machine ID</th><th>Machine Name</th><th>Used Y/N</th></tr></thead><tbody>
-                <?php foreach ($machineInventory as $machine): ?><tr><td><?= $mh($machine['machine_no']) ?></td><td><?= $mh($machine['machine_name']) ?></td><td><select class="form-select" name="used_status[<?= (int)$machine['machine_id'] ?>]"><option value="">Not entered</option><option>Y</option><option>N</option></select></td></tr><?php endforeach; ?>
-            </tbody></table>
-            <p class="mt-2">Enter Y or N for every required machine. Unanswered optional machines are not saved.</p>
-            <button class="btn btn-primary mt-2" name="save_machine" value="1">Save Inspection</button>
-        </form>
-    </details>
-    <?php endif; ?>
     <?php if (!$machineSheets && !$machineError): ?><div class="alert alert-info">No machine inspections found for these dates.</div><?php endif; ?>
     <?php foreach ($machineSheets as $sheet): ?>
     <section class="report-frame mb-4">

@@ -46,11 +46,14 @@ station/report type/token. Include all required machine values when submitting;
 omit optional machines that have not been answered. Only Y/N values are stored.
 
 The CDO, auditor and editor machine pages now share the same implementation.
+Dashboard pages display and edit existing machine reports; new inspections are
+submitted through the machine API. There is no dashboard creation button.
 Auditors read/edit only their own inspections; editors can edit station reports;
 only CDO can approve. Approved inspections are locked. Viewers cannot edit,
 approve or print, and target-navigation buttons remain hidden for them.
 
-The target table supports date ranges and optional shift overrides. A
+The target page filters by effective date and saves general targets, without a
+shift selector. The target table supports date ranges and optional shift overrides. A
 shift-specific target takes priority over the general target. Each new report
 row snapshots its target, required status and penalty rate. Later target edits
 therefore do not change already submitted inspections. Penalties apply once per

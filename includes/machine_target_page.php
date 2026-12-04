@@ -9,7 +9,6 @@ if (empty($_SESSION['machine_csrf'])) $_SESSION['machine_csrf'] = bin2hex(random
 $machineError = ''; $machineMessage = ''; $machineInventory = []; $machineTargets = [];
 try {
     $targetDate = MachineReports::date($_GET['effective_from'] ?? $_POST['effective_from'] ?? date('Y-m-d'));
-    $targetShift = MachineReports::shift($_GET['shift_id'] ?? $_POST['shift_id'] ?? null);
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($machineRole !== 'CDO') throw new RuntimeException('Only CDO users can manage machines and targets.');
         if (!hash_equals($_SESSION['machine_csrf'], (string)($_POST['csrf'] ?? ''))) throw new RuntimeException('Session expired. Refresh and try again.');
@@ -20,16 +19,16 @@ try {
             $q->execute([$machineStation, $machineType, $number, $name]);
             $machineMessage = 'Machine added for ' . $machineInfo['label'] . ' at this station.';
         } else {
-            $machineService->saveTargets($machineStation, $machineType, $targetDate, $targetShift, $_POST['targets'] ?? []);
+            $machineService->saveTargets($machineStation, $machineType, $targetDate, null, $_POST['targets'] ?? []);
             $machineMessage = 'Targets and penalties saved.';
         }
     }
     $machineInventory = $machineService->machines($machineStation, $machineType);
-    $machineTargets = $machineService->targets($machineStation, $machineType, $targetDate, $targetShift);
+    $machineTargets = $machineService->targets($machineStation, $machineType, $targetDate, null);
 } catch (InvalidArgumentException|RuntimeException $e) {
     $machineError = $e instanceof PDOException ? 'Could not load or save machines. Check that the migration is installed and the machine number is unique for this station and report type.' : $e->getMessage();
 }
-$targetDate = $targetDate ?? date('Y-m-d'); $targetShift = $targetShift ?? null;
+$targetDate = $targetDate ?? date('Y-m-d');
 $pageTitle = $machineInfo['label'] . ' Machine Targets | MCC';
 include $machineDashboardDir . '/header.php'; include $machineDashboardDir . '/sidebar.php';
 $mh = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
@@ -40,12 +39,11 @@ $mh = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8')
     <?php if ($machineMessage): ?><div class="alert alert-success"><?= $mh($machineMessage) ?></div><?php endif; ?>
     <form method="get" class="report-filter no-print">
         <label>Effective date <input type="date" name="effective_from" value="<?= $mh($targetDate) ?>" required></label>
-        <label>Shift <select name="shift_id"><option value="">All / no shift</option><?php foreach ([1,2,3] as $shift): ?><option value="<?= $shift ?>" <?= $targetShift === $shift ? 'selected' : '' ?>><?= $shift ?></option><?php endforeach; ?></select></label>
         <button class="btn-go">Go</button><a class="btn-summary" href="<?= $mh($machineInfo['file']) ?>">Reports</a>
     </form>
-    <p>These machines belong to <?= $mh($machineInfo['label']) ?> at this station. Set Required and the penalty here. A shift-specific target overrides the general target. Saved inspection penalties retain the rates recorded at submission.</p>
+    <p>These machines belong to <?= $mh($machineInfo['label']) ?> at this station. Set Required and the penalty for the selected effective date. Saved inspection penalties retain the rates recorded at submission.</p>
     <form method="post">
-        <input type="hidden" name="csrf" value="<?= $mh($_SESSION['machine_csrf']) ?>"><input type="hidden" name="effective_from" value="<?= $mh($targetDate) ?>"><input type="hidden" name="shift_id" value="<?= $mh($targetShift) ?>">
+        <input type="hidden" name="csrf" value="<?= $mh($_SESSION['machine_csrf']) ?>"><input type="hidden" name="effective_from" value="<?= $mh($targetDate) ?>">
         <table class="report-table"><thead><tr><th>Machine ID</th><th>Machine Name</th><th>Required</th><th>Penalty per N</th></tr></thead><tbody>
             <?php foreach ($machineInventory as $machine): $id = (int)$machine['machine_id']; $target = $machineTargets[$id] ?? []; ?><tr>
                 <td><?= $mh($machine['machine_no']) ?></td><td><?= $mh($machine['machine_name']) ?></td>

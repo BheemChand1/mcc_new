@@ -54,7 +54,10 @@ rejected(fn() => $service->saveTargets(1, 'NORMAL', '2026-12-01', null, $wrongTy
 $targets = [1 => ['is_required' => '1', 'penalty_amount' => '100'], 2 => ['is_required' => '1', 'penalty_amount' => '200']];
 $service->saveTargets(1, 'NORMAL', '2026-12-01', null, $targets);
 $payload = ['token_id' => 'TRAIN-A', 'train_no' => '12601', 'report_date' => '2026-12-04', 'values' => [['machine_id' => 1, 'operated' => 'Y'], ['machine_id' => 2, 'operated' => 'N']]];
+rejected(fn() => $service->save(1, 'NORMAL', $payload, 10, 'CDO', false), 'dashboard cannot create a new machine report');
+expect((int)$pdo->query('SELECT COUNT(*) FROM mcc_machine_report')->fetchColumn() === 0, 'blocked dashboard creation stores no rows');
 expect($service->save(1, 'NORMAL', $payload, 10, 'AUDITOR') === 'TRAIN-A', 'first train saves');
+expect($service->save(1, 'NORMAL', $payload, 10, 'AUDITOR', false) === 'TRAIN-A', 'dashboard can still edit an existing report');
 $second = $payload; $second['token_id'] = 'TRAIN-B'; $second['train_no'] = '12602'; $second['values'][1]['operated'] = 'Y';
 $service->save(1, 'NORMAL', $second, 11, 'AUDITOR');
 $sheets = $service->sheets(1, 'NORMAL', '2026-12-04', '2026-12-04');
