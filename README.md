@@ -59,9 +59,9 @@ and type with `used_status = NULL`. Updates explicitly change individual values
 to Y/N. Unanswered machines remain NULL until the app submits their answers.
 
 The CDO, auditor and editor machine pages now share the same implementation.
-Dashboard pages display and edit existing machine reports; new inspections are
-submitted through the machine API. There is no dashboard creation button.
-Auditors read/edit only their own inspections; editors can edit station reports;
+Dashboard machine pages are read-only; machine usage is created and updated
+through the machine API. There are no dashboard creation buttons, usage dropdowns,
+or Save Changes actions. Auditors see only their own inspections;
 only CDO can approve. Approved inspections are locked. Viewers cannot edit,
 approve or print, and target-navigation buttons remain hidden for them.
 
