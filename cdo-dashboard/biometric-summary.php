@@ -63,7 +63,9 @@ $daysInMonth = cal_days_in_month(CAL_GREGORIAN, intval($selectedMonth), $selecte
           <button type="submit" class="btn cyan">Go</button>
           <button type="button" class="btn dark" onclick="window.print()">Print</button>
           <a class="btn blue" href="biometeric_manpower_log.php">Manpower Log</a>
-          <a class="btn blue" href="biometric-target.php">Manpower Target</a>
+          <?php if (empty($isViewer)): ?>
+            <a class="btn blue" href="biometric-target.php">Manpower Target</a>
+          <?php endif; ?>
           <a class="btn blue" href="biometric-penalty.php">Manpower Penalty</a>
           <a class="btn blue active-nav" href="biometric-summary.php">Summary</a>
         </form>

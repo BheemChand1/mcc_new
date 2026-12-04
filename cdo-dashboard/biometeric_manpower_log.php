@@ -378,7 +378,9 @@ function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName
           
           <button type="submit" class="btn cyan">Go</button>
           <button type="button" class="btn dark" onclick="window.print()">Print</button>
-          <a class="btn blue" href="biometric-target.php">Manpower Target</a>
+          <?php if (empty($isViewer)): ?>
+            <a class="btn blue" href="biometric-target.php">Manpower Target</a>
+          <?php endif; ?>
           <!-- <a class="btn blue" href="biometric-penalty.php">Manpower Penalty</a>
           <a class="btn blue" href="biometric-summary.php">Summary</a> -->
         </form>

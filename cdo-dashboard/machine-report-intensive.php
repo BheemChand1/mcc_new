@@ -153,7 +153,9 @@ include 'sidebar.php';
                 <label for="to_date">To:</label>
                 <input type="date" id="to_date" name="to_date" value="<?= htmlspecialchars($toDate); ?>">
                 <button type="submit" class="btn-go">Go</button>
-                <a href="machine-target-intensive.php?month=<?= date('m', strtotime($fromDate)) ?>&year=<?= date('Y', strtotime($fromDate)) ?>" class="btn-summary" target="_blank">Machine Target</a>
+                <?php if (empty($isViewer)): ?>
+                    <a href="machine-target-intensive.php?month=<?= date('m', strtotime($fromDate)) ?>&year=<?= date('Y', strtotime($fromDate)) ?>" class="btn-summary" target="_blank">Machine Target</a>
+                <?php endif; ?>
                 <a href="machine-summary-intensive.php?month=<?= date('m', strtotime($fromDate)) ?>&year=<?= date('Y', strtotime($fromDate)) ?>" class="btn-summary">Summary</a>
                 <button type="button" class="btn-print" onclick="window.print()">Print</button>
             </form>

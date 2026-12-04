@@ -249,7 +249,9 @@ include 'sidebar.php';
                 
                 <button type="submit" class="btn-go">Go</button>
                 <a href="dc-chemical-summary.php?month=<?= date('m', strtotime($fromDate)) ?>&year=<?= date('Y', strtotime($fromDate)) ?>" class="btn-summary">Summary</a>
-                <a href="dc-chemical-target.php" class="btn-summary" style="background: #6c757d !important;">Targets</a>
+                <?php if (empty($isViewer)): ?>
+                    <a href="dc-chemical-target.php" class="btn-summary" style="background: #6c757d !important;">Targets</a>
+                <?php endif; ?>
                 <button type="button" class="btn-print" onclick="window.print()">Print</button>
             </form>
 
