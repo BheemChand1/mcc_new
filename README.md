@@ -95,8 +95,8 @@ Each report folder has these four actual API endpoint files:
 | `update_parameters.php` | POST | Update supplied existing machine parameters to Y/N |
 
 The folders are `api/normal/machine/`, `api/intensive/machine/`,
-`api/pantrycar/machine/`, `api/prt/machine/`, `api/vande_bharat/machine/`, and
-`api/depoCleaning/machine/`. The folder determines report type; the request does
+`api/pantrycar/machine/`, `api/prt/machine/`, and `api/vande_bharat/machine/`.
+The folder determines report type; the request does
 not need a `report_type` field. Shared API helpers live in `api/_shared/`.
 There is no API handler in `includes/`, no generic action-dispatch endpoint,
 and no old shift-list, shift-parameter or submit-parameter machine endpoints.
@@ -160,10 +160,10 @@ train/report or a new machine row. The response includes `is_complete` once
 every created machine has a Y/N answer. Wrong train/token combinations and
 machines from other reports are rejected. Approved reports cannot be updated.
 
-Depot Cleaning uses the same four endpoint names in `api/depoCleaning/machine/`.
-Omit `train_no` for DC: it is stored and listed as NULL, and the token identifies
-the depot report. Optional shifts still work. The train/token list remains a
-train_no/token_id/train_status list for DC too.
+Depot Cleaning machine APIs expose only these two endpoints:
+`api/depoCleaning/machine/fetch_parameters.php` and
+`api/depoCleaning/machine/update_parameters.php`. Depot Cleaning does not use
+the train-creation or train-list endpoints.
 
 Verification: `tests/machine_reports_test.php` and
 `tests/machine_api_workflow_test.php` run against a disposable local
