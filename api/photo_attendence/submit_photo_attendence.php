@@ -1,4 +1,6 @@
 <?php
+date_default_timezone_set('Asia/Kolkata');
+
 /**
  * Fast & Robust API to submit Photo Attendance (IN / OUT)
  * Endpoint: /api/photo_attendence/submit_photo_attendence.php

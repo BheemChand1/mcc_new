@@ -1,4 +1,6 @@
 <?php
+date_default_timezone_set('Asia/Kolkata');
+
 /**
  * Return employees who have punched IN but have not punched OUT.
  *
