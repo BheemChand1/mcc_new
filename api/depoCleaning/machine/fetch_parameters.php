@@ -20,5 +20,9 @@ machineApiRun(['POST'], static function (MachineInspection $api, array $data, in
         ];
     }, $stmt->fetchAll(PDO::FETCH_ASSOC));
 
-    return ['status' => 'success', 'parameters' => $parameters];
+    return [
+        'status' => 'success',
+        'station_id' => $station,
+        'parameters' => $parameters,
+    ];
 });
