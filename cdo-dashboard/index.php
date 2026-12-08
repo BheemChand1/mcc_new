@@ -663,7 +663,7 @@ include 'sidebar.php';
         </form>
       </section>
 
-      <!-- 1. KPI Row : Normal / Intensive / Normal Exterior / Depot / PFTA / Pantry / Vande Bharat / Toiletries / ACWP -->
+      <!-- 1. KPI Row : Normal / Intensive / Normal Exterior / Depot / PFTA / Pantry / Vande Bharat -->
       <section class="mccx-kpi-row" style="grid-area:kpi">
         <?php foreach ($categories as $key => $cat):
             $stat = $catStats[$key];
@@ -684,6 +684,7 @@ include 'sidebar.php';
         </article>
         <?php endforeach; ?>
         <?php if ((int)$stationId === 1): ?>
+        <!-- Station 1: Toiletries and ACWP Manpower Count are intentionally commented out.\n         <article class="mccx-kpi mccx-card" style="--ac:#ec4899">
         <article class="mccx-kpi mccx-card" style="--ac:#ec4899">
           <div class="mccx-kpi-icon"><i class="bi bi-box-seam-fill"></i></div>
           <div class="mccx-kpi-body">
@@ -708,6 +709,7 @@ include 'sidebar.php';
             <span class="mccx-vs">vs previous period</span>
           </div>
         </article>
+        -->
         <?php endif; ?>
       </section>
 
@@ -731,7 +733,8 @@ include 'sidebar.php';
                 'bar'   => 'linear-gradient(90deg,#845ec2,#a55eea)',
                 'cls'   => 'machine',
             ] : null,
-            $hasManpowerScore ? [
+            // Overall Manpower Score is intentionally commented out for station 1.
+            ($hasManpowerScore && (int)$stationId !== 1) ? [
                 'label' => 'Overall Manpower Score',
                 'value' => $manpowerScore,
                 'prev'  => $manpowerScorePrev,
