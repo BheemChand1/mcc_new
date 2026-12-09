@@ -20,6 +20,17 @@ try {
             if ($machineRole !== 'CDO') throw new RuntimeException('Only CDO users can approve reports.');
             $machineService->approve($machineStation, $machineType, (string)($_POST['token_id'] ?? ''));
             $machineMessage = 'Inspection approved.';
+        } elseif (isset($_POST['save_machine'])) {
+            if ($machineRole !== 'EDITOR') throw new RuntimeException('Only editors can edit machine reports.');
+            $machineService->save($machineStation, $machineType, [
+                'report_date' => (string)($_POST['report_date'] ?? ''),
+                'train_no' => (string)($_POST['train_no'] ?? ''),
+                'shift_id' => $_POST['shift_id'] ?? null,
+                'token_id' => (string)($_POST['token_id'] ?? ''),
+                'auditor_name' => (string)($_POST['auditor_name'] ?? ''),
+                'values' => $_POST['values'] ?? [],
+            ], $machineActor, $machineRole, false);
+            $machineMessage = 'Machine report updated.';
         } else {
             throw new RuntimeException('Machine reports are read-only. Update machine usage through the app.');
         }
@@ -97,13 +108,15 @@ $mh = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8')
             <span><strong>Total Penalty:</strong> <?= $sheet['is_complete'] ? 'Rs. ' . number_format($sheet['penalty'], 2) : 'Pending entry' ?></span>
             <?php if (!$sheet['isApproved']): ?><span><strong>Status:</strong> <?= $sheet['is_complete'] ? 'Pending approval' : 'Parameters incomplete' ?></span><?php endif; ?>
         </div>
+        <?php $machineCanEdit = $machineRole === 'EDITOR' && !$sheet['isApproved']; ?>
+        <?php if ($machineCanEdit): ?><form method="post"><input type="hidden" name="csrf" value="<?= $mh($_SESSION['machine_csrf']) ?>"><input type="hidden" name="report_date" value="<?= $mh($sheet['report_date']) ?>"><input type="hidden" name="train_no" value="<?= $mh($sheet['train_no'] ?? '') ?>"><input type="hidden" name="shift_id" value="<?= $mh($sheet['shift_id'] ?? '') ?>"><input type="hidden" name="token_id" value="<?= $mh($sheet['token_id']) ?>"><input type="hidden" name="auditor_name" value="<?= $mh($sheet['auditor_name'] ?? '') ?>"><?php endif; ?>
         <div class="table-responsive"><table class="report-table"><thead><tr><th>S.No</th><th>Machine ID</th><th>Machine Name</th><th>Required</th><th>Used Y/N</th><th>Penalty</th></tr></thead><tbody>
         <?php foreach ($sheet['rows'] as $i => $row): ?><tr>
             <td><?= $i + 1 ?></td><td><?= $mh($row['machine_no']) ?></td><td class="machine-name"><?= $mh($row['machine_name']) ?></td><td><?= $row['required'] ? 'Y' : 'N' ?></td>
-            <td><?= $mh($row['used_status'] ?? 'Not entered') ?></td>
+            <td><?php if ($machineCanEdit): ?><select name="values[<?= (int)$row['machine_id'] ?>][used_status]" class="form-select"><option value="Y" <?= ($row['used_status'] ?? '') === 'Y' ? 'selected' : '' ?>>Y</option><option value="N" <?= ($row['used_status'] ?? '') === 'N' ? 'selected' : '' ?>>N</option></select><?php else: ?><?= $mh($row['used_status'] ?? 'Not entered') ?><?php endif; ?></td>
             <td><?= number_format($row['penalty'], 2) ?></td>
         </tr><?php endforeach; ?>
-        </tbody></table></div>
+        </tbody></table></div><?php if ($machineCanEdit): ?><button type="submit" name="save_machine" value="1" class="btn btn-sm btn-primary no-print mt-2">Save Changes</button></form><?php endif; ?>
         <div class="signature-row">
             <div class="signature-box"><div class="signature-img-wrap"><?php if ($sheet['isApproved'] && !empty($cdoSignature) && is_file($machineDashboardDir . '/uploads/signatures/' . basename($cdoSignature))): ?><img src="uploads/signatures/<?= $mh(basename($cdoSignature)) ?>" alt="Contractor signature"><?php endif; ?></div><div class="signature-line">Contractor's Representative</div></div>
             <div class="signature-box"><div class="signature-img-wrap"><?php $signature = resolveAuditorSignature($pdo, $sheet['audit_by']); if ($signature && is_file($machineDashboardDir . '/uploads/signatures/' . basename($signature))): ?><img src="uploads/signatures/<?= $mh(basename($signature)) ?>" alt="Auditor signature"><?php endif; ?></div><div class="signature-line">Authorized Railway personnel</div></div>
