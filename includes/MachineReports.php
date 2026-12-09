@@ -141,18 +141,25 @@ final class MachineReports
 
     public function summary(int $station, string $type, string $from, string $to): array
     {
-        $days = []; $required = 0; $operated = 0; $penalty = 0.0;
+        $trains = []; $required = 0; $operated = 0; $penalty = 0.0;
         foreach ($this->sheets($station, $type, $from, $to) as $sheet) {
             if (!$sheet['is_complete']) continue;
             $date = $sheet['report_date'];
-            if (!isset($days[$date])) $days[$date] = ['date' => $date, 'inspections' => 0, 'required' => 0, 'operated' => 0, 'penalty' => 0.0];
-            $days[$date]['inspections']++;
-            foreach (['required', 'operated', 'penalty'] as $key) $days[$date][$key] += $sheet[$key];
+            $trainNo = (string)($sheet['train_no'] ?? '');
+            $trainKey = $date . ':' . $trainNo;
+            if (!isset($trains[$trainKey])) {
+                $trains[$trainKey] = ['date' => $date, 'train_no' => $trainNo, 'inspections' => 0, 'required' => 0, 'operated' => 0, 'penalty' => 0.0];
+            }
+            $trains[$trainKey]['inspections']++;
+            foreach (['required', 'operated', 'penalty'] as $key) $trains[$trainKey][$key] += $sheet[$key];
             $required += $sheet['required']; $operated += $sheet['operated']; $penalty += $sheet['penalty'];
         }
-        foreach ($days as &$day) $day['score'] = $day['required'] > 0 ? round(100 * $day['operated'] / $day['required'], 2) : 100.0;
-        unset($day); ksort($days);
-        return ['score' => $required > 0 ? round(100 * $operated / $required, 2) : ($days ? 100.0 : 0.0), 'penalty' => $penalty, 'days' => array_values($days)];
+        foreach ($trains as &$train) $train['score'] = $train['required'] > 0 ? round(100 * $train['operated'] / $train['required'], 2) : 100.0;
+        unset($train);
+        uasort($trains, static function ($a, $b) {
+            return [$a['date'], $a['train_no']] <=> [$b['date'], $b['train_no']];
+        });
+        return ['score' => $required > 0 ? round(100 * $operated / $required, 2) : ($trains ? 100.0 : 0.0), 'penalty' => $penalty, 'days' => array_values($trains)];
     }
 
 
