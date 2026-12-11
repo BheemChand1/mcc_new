@@ -30,6 +30,32 @@ $prevEndDt  = $startDt->modify('-1 day');
 $prevStartF = $prevEndDt->modify('-' . ($rangeDays - 1) . ' days')->format('Y-m-d');
 $prevEndF   = $prevEndDt->format('Y-m-d');
 
+// Editor-maintained dashboard counts.
+try {
+    $pdo->exec("CREATE TABLE IF NOT EXISTS cdo_dashboard_counts (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        station_id INT NOT NULL,
+        report_date DATE NOT NULL,
+        toiletries_count INT NOT NULL DEFAULT 0,
+        acwp_manpower_count INT NOT NULL DEFAULT 0,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_cdo_dashboard_counts_station_date (station_id, report_date),
+        KEY idx_cdo_dashboard_counts_date (report_date)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+} catch (Throwable $e) {}
+
+$dashboardCounts = ['toiletries' => 0, 'acwp' => 0];
+$dashboardCountsPrev = ['toiletries' => 0, 'acwp' => 0];
+try {
+    $countStmt = $pdo->prepare("SELECT COALESCE(SUM(toiletries_count), 0), COALESCE(SUM(acwp_manpower_count), 0)
+        FROM cdo_dashboard_counts WHERE station_id = :sid AND report_date BETWEEN :from_date AND :to_date");
+    $countStmt->execute([':sid' => $stationId, ':from_date' => $rangeStart, ':to_date' => $rangeEnd]);
+    [$dashboardCounts['toiletries'], $dashboardCounts['acwp']] = array_map('intval', $countStmt->fetch(PDO::FETCH_NUM) ?: [0, 0]);
+    $countStmt->execute([':sid' => $stationId, ':from_date' => $prevStartF, ':to_date' => $prevEndF]);
+    [$dashboardCountsPrev['toiletries'], $dashboardCountsPrev['acwp']] = array_map('intval', $countStmt->fetch(PDO::FETCH_NUM) ?: [0, 0]);
+} catch (Throwable $e) {}
+
 $qsToday = '?from=' . $today->format('Y-m-d') . '&to=' . $today->format('Y-m-d');
 $qs7     = '?from=' . $today->modify('-6 days')->format('Y-m-d') . '&to=' . $today->format('Y-m-d');
 $qs30    = '?from=' . $today->modify('-29 days')->format('Y-m-d') . '&to=' . $today->format('Y-m-d');
@@ -689,10 +715,11 @@ include 'sidebar.php';
           <div class="mccx-kpi-body">
             <h3>Toiletries</h3>
             <small>Total Count</small>
-            <div class="mccx-kpi-value">0</div>
+            <div class="mccx-kpi-value"><?= $dashboardCounts['toiletries'] ?></div>
           </div>
           <div class="mccx-kpi-delta">
-            <span class="mccx-delta up"><i class="bi bi-caret-up-fill"></i> 0%</span>
+            <?php $toiletriesDelta = $mccPctDelta($dashboardCounts['toiletries'], $dashboardCountsPrev['toiletries']); ?>
+            <span class="mccx-delta <?= $toiletriesDelta >= 0 ? 'up' : 'down' ?>"><i class="bi bi-caret-<?= $toiletriesDelta >= 0 ? 'up' : 'down' ?>-fill"></i> <?= abs($toiletriesDelta) ?>%</span>
             <span class="mccx-vs">vs previous period</span>
           </div>
         </article>
@@ -701,10 +728,11 @@ include 'sidebar.php';
           <div class="mccx-kpi-body">
             <h3>ACWP Manpower Count</h3>
             <small>Total Manpower</small>
-            <div class="mccx-kpi-value">0</div>
+            <div class="mccx-kpi-value"><?= $dashboardCounts['acwp'] ?></div>
           </div>
           <div class="mccx-kpi-delta">
-            <span class="mccx-delta up"><i class="bi bi-caret-up-fill"></i> 0%</span>
+            <?php $acwpDelta = $mccPctDelta($dashboardCounts['acwp'], $dashboardCountsPrev['acwp']); ?>
+            <span class="mccx-delta <?= $acwpDelta >= 0 ? 'up' : 'down' ?>"><i class="bi bi-caret-<?= $acwpDelta >= 0 ? 'up' : 'down' ?>-fill"></i> <?= abs($acwpDelta) ?>%</span>
             <span class="mccx-vs">vs previous period</span>
           </div>
         </article>

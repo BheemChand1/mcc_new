@@ -346,6 +346,13 @@ $has_photo_report = (in_array('photo_reports', $active_app_keys) || in_array(10,
           </a>
         </li>
 
+        <li class="nav-item">
+          <a href="cdo-dashboard-counts.php" class="nav-link <?= ($currentPage == 'cdo-dashboard-counts.php') ? 'active' : '' ?>">
+            <i class="nav-icon bi bi-bar-chart-line-fill"></i>
+            <p>Toiletries &amp; ACWP Counts</p>
+          </a>
+        </li>
+
         <li class="nav-header mt-3 small text-uppercase text-muted opacity-50">Assigned Audits & Sheets</li>
 
         <!-- Normal Cleaning Dropdown -->
