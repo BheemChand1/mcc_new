@@ -193,7 +193,7 @@ if ($isFallback) {
                 }
             }
         }
-        $averageScore = $totalRatingCount > 0 ? round(($totalScoreSum / ($totalRatingCount * 3)) * 100, 1) : 0;
+        $averageScore = $totalRatingCount > 0 ? round($totalScoreSum / $totalRatingCount, 2) : 0;
 
         $sheets[] = [
             'token_id' => $tokenId,
@@ -394,7 +394,7 @@ include 'sidebar.php';
                                 </div>
                                 <div>
                                     <strong>Contractor:</strong> <?= htmlspecialchars($contractorName) ?> &nbsp;|&nbsp;
-                                    <strong>Avg. Score:</strong> <span style="color: #15803d; font-weight: 700;"><?= htmlspecialchars($sheet['average_score']) ?>%</span>
+                                    <strong>Avg. Score:</strong> <span style="color: #15803d; font-weight: 700;"><?= htmlspecialchars($sheet['average_score']) ?></span>
                                 </div>
                             </div>
                         </div>
@@ -431,7 +431,7 @@ include 'sidebar.php';
                                                     $rowRatingCount++;
                                                 }
                                             }
-                                            $rowAvg = $rowRatingCount > 0 ? round(($rowScoreSum / ($rowRatingCount * 3)) * 100, 1) . '%' : '-';
+                                            $rowAvg = $rowRatingCount > 0 ? round($rowScoreSum / $rowRatingCount, 2) : '-';
                                         ?>
                                         <tr>
                                             <td><?= $index + 1 ?></td>
