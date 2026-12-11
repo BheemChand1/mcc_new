@@ -1,4 +1,7 @@
 <?php
+
+date_default_timezone_set('Asia/Kolkata');
+
 /**
  * Database Connection Configuration
  * Handles both MySQLi and PDO database connections for the MCC application.

@@ -1,5 +1,7 @@
 <?php
 
+date_default_timezone_set('Asia/Kolkata');
+
 header('Content-Type: application/json');
 
 // =====================================================
@@ -160,9 +162,11 @@ try {
 
         $elapsed = $punchTimestamp - strtotime($windowStart);
 
-        if ($elapsed === 0) {
+        if ($elapsed >= 0 && $elapsed <= 60) {
 
-            // The same punch was received again; keep the row as it is.
+            // Ignore accidental duplicate punches received within 60 seconds.
+            // Without this window, a second punch a few seconds later would be
+            // incorrectly recorded as the employee's punch-out.
             $action = 'unchanged';
 
         } elseif (!empty($existing['punchout_time'])) {
