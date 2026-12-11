@@ -27,12 +27,7 @@ if ($stationId === null || $stationId <= 0) {
 }
 
 try {
-    // 1. Fetch total parameters count for the station
-    $paramStmt = $pdo->prepare("SELECT COUNT(*) FROM dc_mcc_param WHERE station_id = :station_id");
-    $paramStmt->execute(['station_id' => $stationId]);
-    $totalParams = intval($paramStmt->fetchColumn());
-
-    // 2. Fetch shifts for the station
+    // Fetch shifts for the station
     $shiftsStmt = $pdo->prepare("
         SELECT id AS shift_id, shift AS shift_name 
         FROM dc_mcc_shifts 
@@ -42,42 +37,10 @@ try {
     $shiftsStmt->execute(['station_id' => $stationId]);
     $shifts = $shiftsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-    // Calculate start time and end time for the shifts: 6 AM today to 7 AM next day
-    $startTime = $reportDate . ' 06:00:00';
-    $endTime = date('Y-m-d', strtotime($reportDate . ' +1 day')) . ' 07:00:00';
-
-    // 3. Fetch filled count per shift for the given date range (today 6 AM to next day 7 AM)
-    $filledStmt = $pdo->prepare("
-        SELECT shift_id, COUNT(*) AS filled_count 
-        FROM dc_mcc_report 
-        WHERE station_id = :station_id 
-          AND created_at >= :start_time 
-          AND created_at <= :end_time 
-          AND rating IS NOT NULL
-        GROUP BY shift_id
-    ");
-    $filledStmt->execute([
-        'station_id' => $stationId,
-        'start_time' => $startTime,
-        'end_time' => $endTime
-    ]);
-    $filledRows = $filledStmt->fetchAll(PDO::FETCH_ASSOC);
-
-    $filledByShift = [];
-    foreach ($filledRows as $row) {
-        $filledByShift[intval($row['shift_id'])] = intval($row['filled_count']);
-    }
-
-    // 4. Determine status (1 if at least one parameter is filled, else 0)
+    // Status is initialized as 0. Report completion is handled separately.
     $updatedShifts = [];
     foreach ($shifts as $s) {
-        $sId = intval($s['shift_id']);
-        $filledCount = $filledByShift[$sId] ?? 0;
-        
-        // If one or more parameters are available, status is 1. Otherwise 0.
-        $status = ($filledCount > 0) ? 1 : 0;
-        
-        $s['status'] = $status;
+        $s['status'] = 0;
         $updatedShifts[] = $s;
     }
 
