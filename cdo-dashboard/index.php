@@ -684,6 +684,7 @@ include 'sidebar.php';
         </article>
         <?php endforeach; ?>
         <?php if ((int)$stationId === 1): ?>
+        <article class="mccx-kpi mccx-card" style="--ac:#ec4899">
           <div class="mccx-kpi-icon"><i class="bi bi-box-seam-fill"></i></div>
           <div class="mccx-kpi-body">
             <h3>Toiletries</h3>
