@@ -575,18 +575,6 @@ include 'sidebar.php';
                                      <?= $sheet['attended_count'] ?>
                                  </div>
                                 <div class="meta-item">
-                                    <span>Internal Cleaning Score :</span>
-                                    <?= $sheet['internal_percentage'] ?> %
-                                </div>
-                                <div class="meta-item">
-                                    <span>External Cleaning Score :</span>
-                                    <?= $sheet['external_percentage'] ?> %
-                                </div>
-                                <div class="meta-item">
-                                    <span>Watering Score :</span>
-                                    <?= $sheet['watering_percentage'] ?> %
-                                </div>
-                                <div class="meta-item">
                                     <span>Total Score :</span>
                                     <?= number_format(($sheet['internal_percentage'] + $sheet['external_percentage'] + $sheet['watering_percentage']) / 3, 1) ?> %
                                 </div>
