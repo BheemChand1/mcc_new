@@ -113,7 +113,7 @@ $mh = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8')
         <div class="table-responsive"><table class="report-table"><thead><tr><th>S.No</th><th>Machine ID</th><th>Machine Name</th><th>Required</th><th>Used Y/N</th><th>Penalty</th></tr></thead><tbody>
         <?php foreach ($sheet['rows'] as $i => $row): ?><tr>
             <td><?= $i + 1 ?></td><td><?= $mh($row['machine_no']) ?></td><td class="machine-name"><?= $mh($row['machine_name']) ?></td><td><?= $row['required'] ? 'Y' : 'N' ?></td>
-            <td><?php if ($machineCanEdit): ?><select name="values[<?= (int)$row['machine_id'] ?>][used_status]" class="form-select"><option value="Y" <?= ($row['used_status'] ?? '') === 'Y' ? 'selected' : '' ?>>Y</option><option value="N" <?= ($row['used_status'] ?? '') === 'N' ? 'selected' : '' ?>>N</option></select><?php else: ?><?= $mh($row['used_status'] ?? 'Not entered') ?><?php endif; ?></td>
+            <td><?php if ($machineCanEdit): ?><select name="values[<?= (int)$row['machine_id'] ?>][used_status]" class="form-select"><option value="" <?= empty($row['used_status']) ? 'selected' : '' ?>>Select</option><option value="Y" <?= ($row['used_status'] ?? '') === 'Y' ? 'selected' : '' ?>>Y</option><option value="N" <?= ($row['used_status'] ?? '') === 'N' ? 'selected' : '' ?>>N</option></select><?php else: ?><?= $mh($row['used_status'] ?? 'Not entered') ?><?php endif; ?></td>
             <td><?= number_format($row['penalty'], 2) ?></td>
         </tr><?php endforeach; ?>
         </tbody></table></div><?php if ($machineCanEdit): ?><button type="submit" name="save_machine" value="1" class="btn btn-sm btn-primary no-print mt-2">Save Changes</button></form><?php endif; ?>
