@@ -54,6 +54,10 @@ $mh = static fn($value) => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8')
     .machine-report-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
     .machine-report-token { font-family: monospace; font-size: 12px; font-weight: 700; background: #e2e8f0; color: #475569; padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 4px; overflow-wrap: anywhere; min-width: 0; }
     .machine-report-actions form { margin: 0; }
+    .machine-report-sheet .btn-primary,
+    .machine-report-sheet .btn-primary:hover,
+    .machine-report-sheet .btn-primary:focus,
+    .machine-report-sheet .btn-primary:active { color: #fff !important; }
     .machine-report-meta { display: flex; flex-wrap: wrap; gap: 8px 24px; color: #334155; font-size: 13px; line-height: 1.6; text-align: left; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px; }
     .machine-report-meta > span { overflow-wrap: anywhere; }
     .machine-report-sheet .machine-name { text-align: left; }
