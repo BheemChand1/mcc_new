@@ -161,6 +161,8 @@ if ($isFallback) {
         }
         $wateringMaxCount = $attendedCount * $wateringSubParamCount;
         $wateringPercentage = $wateringMaxCount > 0 ? round(($wateringYes / $wateringMaxCount) * 100, 1) : 0;
+        $totalMax = $internalMax + $externalMax + $wateringMaxCount;
+        $totalPercentage = $totalMax > 0 ? round((($internalSum + $externalSum + $wateringYes) / $totalMax) * 100, 1) : 0;
 
         $auditById = !empty($rows) ? ($rows[0]['audit_by'] ?? null) : null;
         $auditorSig = resolveAuditorSignature($pdo, $auditById, $supervisorName);
@@ -176,6 +178,7 @@ if ($isFallback) {
             'internal_percentage' => $internalPercentage,
             'external_percentage' => $externalPercentage,
             'watering_percentage' => $wateringPercentage,
+            'total_percentage' => $totalPercentage,
             'is_fallback' => false,
             'attended_count' => $attendedCount,
             'isApproved' => !empty($rows) ? (int)($rows[0]['isApproved'] ?? 0) : 0
@@ -480,7 +483,7 @@ include 'sidebar.php';
                                 </div>
                                 <div class="meta-item">
                                     <span>Total Score :</span>
-                                    <?= number_format(($sheet['internal_percentage'] + $sheet['external_percentage'] + $sheet['watering_percentage']) / 3, 1) ?> %
+                                    <?= number_format($sheet['total_percentage'], 1) ?> %
                                 </div>
                             </div>
                         </div>
