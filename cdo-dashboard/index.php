@@ -358,23 +358,15 @@ $machineScorePrev = $machActivePrev ? round(array_sum($machActivePrev) / count($
 $manpowerScore = 0.0; $manpowerScorePrev = 0.0;
 $manpowerPresent = 0; $manpowerTarget = 0;
 if ($hasManpowerScore) try {
-    $mpStmt = $pdo->prepare("
-        SELECT SUM(provided) AS total_provided, SUM(absent) AS total_absent
-        FROM mcc_manpower_log
-        WHERE station_id = :sid AND report_date BETWEEN :f AND :t
-    ");
-    $mpStmt->execute([':sid' => $stationId, ':f' => $rangeStart, ':t' => $rangeEnd]);
-    $mpRow = $mpStmt->fetch(PDO::FETCH_ASSOC);
-    if ($mpRow && intval($mpRow['total_provided']) > 0) {
-        $manpowerTarget  = intval($mpRow['total_provided']);
-        $manpowerPresent = max(0, $manpowerTarget - intval($mpRow['total_absent']));
-        $manpowerScore   = round(min(100.0, ($manpowerPresent / $manpowerTarget) * 100), 1);
-    }
-    $mpStmt->execute([':sid' => $stationId, ':f' => $prevStartF, ':t' => $prevEndF]);
-    $mpRow = $mpStmt->fetch(PDO::FETCH_ASSOC);
-    if ($mpRow && intval($mpRow['total_provided']) > 0) {
-        $manpowerScorePrev = round(min(100.0, (max(0, intval($mpRow['total_provided']) - intval($mpRow['total_absent'])) / intval($mpRow['total_provided'])) * 100), 1);
-    }
+    $bioTargetStmt = $pdo->prepare("SELECT COALESCE(SUM(target_qty),0) FROM biometric_manpower_target WHERE station_id=:sid AND target_date BETWEEN :fmonth AND :tmonth");
+    $bioTargetStmt->execute([':sid'=>$stationId, ':fmonth'=>date('Y-m-01',strtotime($rangeStart)), ':tmonth'=>date('Y-m-01',strtotime($rangeEnd))]);
+    $monthlyTarget = (float)$bioTargetStmt->fetchColumn();
+    $rangeDaysForTarget = max(1, (int)((strtotime($rangeEnd)-strtotime($rangeStart))/86400)+1);
+    $manpowerTarget = $monthlyTarget * $rangeDaysForTarget;
+    $bioActualStmt = $pdo->prepare("SELECT COUNT(DISTINCT a.employee_code) FROM attendance_logs a JOIN mcc_employee e ON e.employee_id=a.employee_code WHERE e.station_id=:sid AND DATE(a.punch_time) BETWEEN :f AND :t");
+    $bioActualStmt->execute([':sid'=>$stationId, ':f'=>$rangeStart, ':t'=>$rangeEnd]);
+    $manpowerPresent = (int)$bioActualStmt->fetchColumn();
+    if ($manpowerTarget > 0) $manpowerScore = round(min(100.0, ($manpowerPresent / $manpowerTarget) * 100), 1);
 } catch (Exception $e) {}
 
 /* ------------------------------------------------------------------ */
@@ -763,6 +755,7 @@ include 'sidebar.php';
                 'label' => 'Overall Manpower Score',
                 'value' => $manpowerScore,
                 'prev'  => $manpowerScorePrev,
+                'detail' => 'Target: ' . rtrim(rtrim(number_format($manpowerTarget, 2), '0'), '.') . ' | Actual: ' . $manpowerPresent,
                 'icon'  => 'bi-people-fill',
                 'bar'   => 'linear-gradient(90deg,#ff9642,#ffaa2b)',
                 'cls'   => 'man',
@@ -778,6 +771,7 @@ include 'sidebar.php';
           <div class="mccx-score-main">
             <h3><?= $sc['label'] ?></h3>
             <div class="mccx-score-value"><?= number_format($sc['value'], 1) ?>%</div>
+            <?php if (!empty($sc['detail'])): ?><small class="text-muted d-block mt-1"><?= htmlspecialchars($sc['detail']) ?></small><?php endif; ?>
             <div class="mccx-score-bar"><i style="width:<?= max(2, min(100, $sc['value'])) ?>%;background:<?= $sc['bar'] ?>"></i></div>
           </div>
           <div class="mccx-score-delta">
