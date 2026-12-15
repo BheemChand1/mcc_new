@@ -33,7 +33,7 @@ $summaryCoachCount = static function($table, $date) use ($pdo, $stationId) {
 ?>
 <style>
   .report-shell { display:none !important; }
-  .live-summary { margin:20px; overflow:auto; }
+  .live-summary { position:absolute; top:275px; left:260px; right:20px; z-index:5; margin:20px 0; padding:0 20px 30px; overflow:auto; background:#fff; }
   .live-summary table { width:100%; min-width:900px; border-collapse:collapse; background:#fff; }
   .live-summary th { background:#062e4e; color:#fff; }
   .live-summary th,.live-summary td { border:1px solid #c8c8c8; padding:9px; text-align:center; }
