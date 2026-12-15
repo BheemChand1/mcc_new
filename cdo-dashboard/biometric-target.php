@@ -25,6 +25,20 @@ try {
             // The regular manpower category table is optional for biometric setup.
         }
     }
+    // Biometric categories are independent and always include the six standard options.
+    $biometricCategories = [
+        'Normal Cleaning', 'Intensive Cleaning', 'Pantry Car',
+        'Depot Cleaning', 'PFTR Cleaning', 'Vande Bharat'
+    ];
+    $categoryInsert = $pdo->prepare("INSERT IGNORE INTO biometric_manpower_categories
+        (station_id, category_name, order_no, status) VALUES (:station_id, :category_name, :order_no, 'Active')");
+    foreach ($biometricCategories as $categoryOrder => $categoryName) {
+        $categoryInsert->execute([
+            'station_id' => $stationId,
+            'category_name' => $categoryName,
+            'order_no' => $categoryOrder + 1
+        ]);
+    }
 
     // 2. Ensure biometric manpower types table exists separately.
     $pdo->exec("
