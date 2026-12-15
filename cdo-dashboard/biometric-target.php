@@ -1,11 +1,34 @@
 <?php
 require_once 'auth.php';
 
-// Database Migration & Table Setup for mcc_biometric_manpower_types and biometric_manpower_target
+// Database Migration & Table Setup for biometric-only categories, types, and targets.
 try {
-    // 1. Ensure mcc_biometric_manpower_types table exists
+    // 1. Keep biometric categories separate from regular manpower categories.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS `biometric_manpower_categories` (
+        `id` INT(11) NOT NULL AUTO_INCREMENT,
+        `station_id` INT(11) NOT NULL DEFAULT 1,
+        `category_name` VARCHAR(255) NOT NULL,
+        `order_no` INT(11) NOT NULL DEFAULT 0,
+        `status` ENUM('Active','Inactive') DEFAULT 'Active',
+        `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uq_biometric_station_category` (`station_id`, `category_name`),
+        KEY `idx_biometric_category_station` (`station_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+    $categoryCount = $pdo->prepare("SELECT COUNT(*) FROM biometric_manpower_categories WHERE station_id = :station_id");
+    $categoryCount->execute(['station_id' => $stationId]);
+    if ((int)$categoryCount->fetchColumn() === 0) {
+        try {
+            $pdo->exec("INSERT IGNORE INTO biometric_manpower_categories (id, station_id, category_name, order_no, status)
+                SELECT id, station_id, category_name, order_no, status FROM mcc_manpower_categories");
+        } catch (Throwable $e) {
+            // The regular manpower category table is optional for biometric setup.
+        }
+    }
+
+    // 2. Ensure biometric manpower types table exists separately.
     $pdo->exec("
-        CREATE TABLE IF NOT EXISTS `mcc_biometric_manpower_types` (
+        CREATE TABLE IF NOT EXISTS `biometric_manpower_types` (
             `id` INT(11) NOT NULL AUTO_INCREMENT,
             `station_id` INT(11) NOT NULL DEFAULT 1,
             `role_name` VARCHAR(255) NOT NULL,
@@ -18,26 +41,20 @@ try {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
     ");
 
-    // 2. Ensure initial seed data exists in mcc_biometric_manpower_types
-    $checkTypes = $pdo->prepare("SELECT COUNT(*) FROM mcc_biometric_manpower_types WHERE station_id = :station_id");
+    // 3. Migrate any previous biometric type records, then seed defaults if empty.
+    try {
+        $pdo->exec("INSERT IGNORE INTO biometric_manpower_types (id, station_id, role_name, order_no, status)
+            SELECT id, station_id, role_name, order_no, status FROM mcc_biometric_manpower_types");
+    } catch (Throwable $e) {
+        // The previous biometric type table may not exist on a fresh installation.
+    }
+    $checkTypes = $pdo->prepare("SELECT COUNT(*) FROM biometric_manpower_types WHERE station_id = :station_id");
     $checkTypes->execute(['station_id' => $stationId]);
     if ($checkTypes->fetchColumn() == 0) {
-        // Seed from mcc_manpower_types if available, else default roles
-        $pdo->exec("
-            INSERT IGNORE INTO `mcc_biometric_manpower_types` (`station_id`, `role_name`, `order_no`, `status`)
-            SELECT `station_id`, `role_name`, `order_no`, `status` FROM `mcc_manpower_types` WHERE `station_id` = " . intval($stationId) . ";
-        ");
-        
-        $checkAgain = $pdo->prepare("SELECT COUNT(*) FROM mcc_biometric_manpower_types WHERE station_id = :station_id");
-        $checkAgain->execute(['station_id' => $stationId]);
-        if ($checkAgain->fetchColumn() == 0) {
-            $pdo->exec("
-                INSERT INTO `mcc_biometric_manpower_types` (`station_id`, `role_name`, `order_no`, `status`) VALUES
-                (" . intval($stationId) . ", 'Unskilled', 1, 'Active'),
-                (" . intval($stationId) . ", 'Supervisor', 2, 'Active'),
-                (" . intval($stationId) . ", 'SemiSkilled', 3, 'Active');
-            ");
-        }
+        $pdo->exec("INSERT INTO `biometric_manpower_types` (`station_id`, `role_name`, `order_no`, `status`) VALUES
+            (" . intval($stationId) . ", 'Unskilled', 1, 'Active'),
+            (" . intval($stationId) . ", 'Supervisor', 2, 'Active'),
+            (" . intval($stationId) . ", 'SemiSkilled', 3, 'Active')");
     }
 
     // 3. Ensure biometric_manpower_target table exists like mcc_manpower_targets
@@ -110,10 +127,10 @@ $targetMonthDate = $selectedYear . "-" . $selectedMonth . "-01";
 $effectiveFromDate = $targetMonthDate;
 $effectiveToDate = date('Y-m-t', strtotime($targetMonthDate));
 
-// 1. Fetch active categories for the station from mcc_manpower_categories
+// 1. Fetch active biometric categories from the biometric-only master table.
 $catStmt = $pdo->prepare("
     SELECT id, category_name 
-    FROM mcc_manpower_categories 
+    FROM biometric_manpower_categories 
     WHERE station_id = :station_id AND status = 'Active'
       AND category_name IN ('Normal Cleaning', 'Intensive Cleaning', 'Pantry Car', 'Depot Cleaning', 'PFTR Cleaning', 'PRT Cleaning', 'Vande Bharat')
     ORDER BY order_no ASC, id ASC
@@ -127,22 +144,29 @@ foreach ($categoriesList as &$category) {
 }
 unset($category);
 
-// If no station-specific categories configured, fallback to standard categories
-if (empty($categoriesList)) {
-    $categoriesList = [
-        ['id' => 17, 'category_name' => 'Normal Cleaning'],
-        ['id' => 18, 'category_name' => 'Intensive Cleaning'],
-        ['id' => 19, 'category_name' => 'Pantry Car'],
-        ['id' => 20, 'category_name' => 'Depot Cleaning'],
-        ['id' => 21, 'category_name' => 'PFTR Cleaning'],
-        ['id' => 22, 'category_name' => 'Vande Bharat']
-    ];
+// Always expose the six standard target options, preserving station-specific IDs when present.
+$standardCategories = [
+    ['id' => 17, 'category_name' => 'Normal Cleaning'],
+    ['id' => 18, 'category_name' => 'Intensive Cleaning'],
+    ['id' => 19, 'category_name' => 'Pantry Car'],
+    ['id' => 20, 'category_name' => 'Depot Cleaning'],
+    ['id' => 21, 'category_name' => 'PFTR Cleaning'],
+    ['id' => 22, 'category_name' => 'Vande Bharat']
+];
+$configuredCategories = [];
+foreach ($categoriesList as $category) {
+    $configuredCategories[strtolower(trim($category['category_name']))] = $category;
+}
+$categoriesList = [];
+foreach ($standardCategories as $standardCategory) {
+    $key = strtolower($standardCategory['category_name']);
+    $categoriesList[] = $configuredCategories[$key] ?? $standardCategory;
 }
 
-// 2. Fetch active biometric manpower types from mcc_biometric_manpower_types
+// 2. Fetch active biometric manpower types from biometric_manpower_types
 $typesStmt = $pdo->prepare("
     SELECT id, role_name, order_no 
-    FROM mcc_biometric_manpower_types 
+    FROM biometric_manpower_types 
     WHERE station_id = :station_id AND status = 'Active' 
     ORDER BY order_no ASC, id ASC
 ");
@@ -151,7 +175,7 @@ $biometricTypes = $typesStmt->fetchAll(PDO::FETCH_ASSOC);
 
 // If none found, fallback
 if (empty($biometricTypes)) {
-    $fallbackStmt = $pdo->query("SELECT id, role_name, order_no FROM mcc_biometric_manpower_types WHERE status = 'Active' ORDER BY order_no ASC, id ASC");
+    $fallbackStmt = $pdo->query("SELECT id, role_name, order_no FROM biometric_manpower_types WHERE status = 'Active' ORDER BY order_no ASC, id ASC");
     $biometricTypes = $fallbackStmt->fetchAll(PDO::FETCH_ASSOC);
     if (empty($biometricTypes)) {
         $biometricTypes = [
