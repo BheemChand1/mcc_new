@@ -240,7 +240,45 @@ $prtData = [
     'total_present' => count($prtDistinct)
 ];
 
-$targetManpower = 25; // Target per category
+// Load biometric targets by date and category. Coach-wise targets are expanded per sheet.
+$targetStmt = $pdo->prepare("SELECT t.target_date, c.category_name, t.target_qty, t.is_coach_wise
+    FROM biometric_manpower_target t
+    LEFT JOIN biometric_manpower_categories c ON c.id = t.category_id AND c.station_id = t.station_id
+    WHERE t.station_id = :station_id AND t.target_date BETWEEN :from_date AND :to_date");
+$targetStmt->execute(['station_id' => $stationId, 'from_date' => $selectedFromDate, 'to_date' => $selectedToDate]);
+$biometricTargets = [];
+foreach ($targetStmt->fetchAll(PDO::FETCH_ASSOC) as $targetRow) {
+    $targetCategory = strtoupper(trim((string)$targetRow['category_name']));
+    $biometricTargets[$targetRow['target_date']][$targetCategory][] = [
+        'qty' => (float)$targetRow['target_qty'],
+        'coach_wise' => (int)$targetRow['is_coach_wise'] === 1
+    ];
+}
+
+function biometricCoachTable(string $category): ?string {
+    $category = strtoupper($category);
+    if (strpos($category, 'NORMAL') !== false) return 'mcc_normal_scorecard_report';
+    if (strpos($category, 'INTENSIVE') !== false) return 'mcc_intensive_scorecard_report';
+    if (strpos($category, 'PANTRY') !== false) return 'mcc_intensive_pantry_report';
+    if (strpos($category, 'PFTR') !== false || strpos($category, 'PRT') !== false) return 'mcc_prt_scorecard_report';
+    if (strpos($category, 'VANDE') !== false) return 'mcc_vb_scorecard_report';
+    return null;
+}
+
+function biometricCoachCount(PDO $pdo, string $table, int $stationId, string $date): int {
+    static $cache = [];
+    $key = $table . ':' . $stationId . ':' . $date;
+    if (isset($cache[$key])) return $cache[$key];
+    try {
+        $stmt = $pdo->prepare("SELECT COUNT(DISTINCT token_id, coach_no) FROM {$table}
+            WHERE station_id = :station_id AND report_date = :report_date");
+        $stmt->execute(['station_id' => $stationId, 'report_date' => $date]);
+        return $cache[$key] = (int)$stmt->fetchColumn();
+    } catch (Throwable $e) {
+        return $cache[$key] = 0;
+    }
+}
+
 $shiftLabels = [
     1 => 'Shift 1 (06:00 - 14:00)',
     2 => 'Shift 2 (14:00 - 22:00)',
@@ -259,7 +297,7 @@ while ($curTs <= $endTs) {
 /**
  * Render individual report cards (sheets) per date
  */
-function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName, $divisionName, $stationName, $contractorName, $targetManpower, $shiftLabels, $emptyCategoryName) {
+function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName, $divisionName, $stationName, $contractorName, $biometricTargets, $stationId, $pdo, $targetCategory, $shiftLabels, $emptyCategoryName) {
     foreach ($datesInRange as $sheetDate) {
         $sheetDateDisplay = date('d-m-Y', strtotime($sheetDate));
         $sheetRows = array_filter($dataRows, function($r) use ($sheetDate) {
@@ -270,6 +308,13 @@ function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName
             $sheetEmployees[$sr['employee_code']] = true;
         }
         $sheetPresent = count($sheetEmployees);
+        $targetManpower = 0;
+        $categoryTargets = $biometricTargets[$sheetDate][strtoupper($targetCategory)] ?? [];
+        $coachTable = biometricCoachTable($targetCategory);
+        $coachCount = $coachTable ? biometricCoachCount($pdo, $coachTable, $stationId, $sheetDate) : 0;
+        foreach ($categoryTargets as $target) {
+            $targetManpower += $target['coach_wise'] ? ceil($target['qty'] * $coachCount) : $target['qty'];
+        }
         ?>
         <div class="report-card">
           <div class="report-title"><?= htmlspecialchars($reportTitle) ?></div>
@@ -395,17 +440,17 @@ function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName
 
           <!-- Depot Panel -->
           <section id="depot" class="report-panel active">
-            <?php renderReportSheets($datesInRange, $depotData['rows'], 'Manpower Report for Coaching Depot', $railwayName, $divisionName, $stationName, $contractorName, $targetManpower, $shiftLabels, 'Coaching Depot'); ?>
+            <?php renderReportSheets($datesInRange, $depotData['rows'], 'Manpower Report for Coaching Depot', $railwayName, $divisionName, $stationName, $contractorName, $biometricTargets, $stationId, $pdo, 'Normal Cleaning', $shiftLabels, 'Coaching Depot'); ?>
           </section>
 
           <!-- PRT Panel -->
           <section id="prt" class="report-panel">
-            <?php renderReportSheets($datesInRange, $prtData['rows'], 'Manpower Report for Platform Return Trains', $railwayName, $divisionName, $stationName, $contractorName, $targetManpower, $shiftLabels, 'Platform Return Trains'); ?>
+            <?php renderReportSheets($datesInRange, $prtData['rows'], 'Manpower Report for Platform Return Trains', $railwayName, $divisionName, $stationName, $contractorName, $biometricTargets, $stationId, $pdo, 'PFTR Cleaning', $shiftLabels, 'Platform Return Trains'); ?>
           </section>
 
           <!-- Vande Bharat Panel -->
           <section id="vb" class="report-panel">
-            <?php renderReportSheets($datesInRange, $vbData['rows'], 'Manpower Report for Vande Bharat', $railwayName, $divisionName, $stationName, $contractorName, $targetManpower, $shiftLabels, 'Vande Bharat'); ?>
+            <?php renderReportSheets($datesInRange, $vbData['rows'], 'Manpower Report for Vande Bharat', $railwayName, $divisionName, $stationName, $contractorName, $biometricTargets, $stationId, $pdo, 'Vande Bharat', $shiftLabels, 'Vande Bharat'); ?>
           </section>
         </div>
       </section>
