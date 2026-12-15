@@ -16,6 +16,36 @@ $daysInMonth = cal_days_in_month(CAL_GREGORIAN, intval($selectedMonth), $selecte
 <?php include 'header.php'; ?>
 <?php include 'sidebar.php'; ?>
 
+<?php
+$summaryStart = sprintf('%04d-%s-01', $selectedYear, $selectedMonth);
+$summaryTargetsStmt = $pdo->prepare("SELECT t.target_date, c.category_name, t.target_qty, t.is_coach_wise
+    FROM biometric_manpower_target t
+    LEFT JOIN biometric_manpower_categories c ON c.id=t.category_id AND c.station_id=t.station_id
+    WHERE t.station_id=:station_id AND t.target_date=:target_date ORDER BY c.order_no, c.id, t.id");
+$summaryTargetsStmt->execute(['station_id' => $stationId, 'target_date' => $summaryStart]);
+$summaryTargets = [];
+foreach ($summaryTargetsStmt->fetchAll(PDO::FETCH_ASSOC) as $r) $summaryTargets[$r['category_name']][] = [(float)$r['target_qty'], (int)$r['is_coach_wise'] === 1];
+$summaryCategories = ['Normal Cleaning'=>'mcc_normal_scorecard_report','Intensive Cleaning'=>'mcc_intensive_scorecard_report','Pantry Car'=>'mcc_intensive_pantry_report','Depot Cleaning'=>'dc_mcc_report','PFTR Cleaning'=>'mcc_prt_scorecard_report','Vande Bharat'=>'mcc_vb_scorecard_report'];
+$summaryCoachCount = static function($table, $date) use ($pdo, $stationId) {
+    if (!$table) return 0;
+    try { $q=$pdo->prepare("SELECT COUNT(DISTINCT token_id, coach_no) FROM {$table} WHERE station_id=:station_id AND report_date=:report_date"); $q->execute(['station_id'=>$stationId,'report_date'=>$date]); return (int)$q->fetchColumn(); } catch (Throwable $e) { return 0; }
+};
+?>
+<style>
+  .report-shell { display:none !important; }
+  .live-summary { margin:20px; overflow:auto; }
+  .live-summary table { width:100%; min-width:900px; border-collapse:collapse; background:#fff; }
+  .live-summary th { background:#062e4e; color:#fff; }
+  .live-summary th,.live-summary td { border:1px solid #c8c8c8; padding:9px; text-align:center; }
+  .live-summary td:first-child { font-weight:700; text-align:left; }
+</style>
+<section class="live-summary">
+  <h2>Biometric Coach-wise Target Summary — <?= htmlspecialchars($summaryMonthDisplay) ?></h2>
+  <table><thead><tr><th>Date</th><?php foreach ($summaryCategories as $category=>$table): ?><th><?= htmlspecialchars($category) ?><br><small>Coaches / Target</small></th><?php endforeach; ?></tr></thead><tbody>
+  <?php for ($day=1; $day<=$daysInMonth; $day++): $summaryDate=sprintf('%04d-%s-%02d',$selectedYear,$selectedMonth,$day); ?><tr><td><?= date('d-m-Y',strtotime($summaryDate)) ?></td><?php foreach ($summaryCategories as $category=>$table): $coachCount=$summaryCoachCount($table,$summaryDate); $target=0; foreach (($summaryTargets[$category]??[]) as $targetRow) $target += $targetRow[1] ? ceil($targetRow[0]*$coachCount) : $targetRow[0]; ?><td><?= $coachCount ?> / <?= rtrim(rtrim(number_format($target,2,'.',''),'0'),'.') ?></td><?php endforeach; ?></tr><?php endfor; ?>
+  </tbody></table>
+</section>
+
 <style>
 .page{padding:20px 20px 14px}
 .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;overflow-x:auto;background:#fff;border:1px solid #dce2e7;border-radius:11px;padding:12px 16px;box-shadow:0 3px 12px rgba(0,0,0,.15);margin-bottom:28px}
