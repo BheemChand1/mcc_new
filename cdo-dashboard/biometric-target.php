@@ -114,20 +114,28 @@ $effectiveToDate = date('Y-m-t', strtotime($targetMonthDate));
 $catStmt = $pdo->prepare("
     SELECT id, category_name 
     FROM mcc_manpower_categories 
-    WHERE station_id = :station_id AND status = 'Active' 
+    WHERE station_id = :station_id AND status = 'Active'
+      AND category_name IN ('Normal Cleaning', 'Intensive Cleaning', 'Pantry Car', 'Depot Cleaning', 'PFTR Cleaning', 'PRT Cleaning', 'Vande Bharat')
     ORDER BY order_no ASC, id ASC
 ");
 $catStmt->execute(['station_id' => $stationId]);
 $categoriesList = $catStmt->fetchAll(PDO::FETCH_ASSOC);
+foreach ($categoriesList as &$category) {
+    if (strcasecmp(trim($category['category_name']), 'PRT Cleaning') === 0) {
+        $category['category_name'] = 'PFTR Cleaning';
+    }
+}
+unset($category);
 
 // If no station-specific categories configured, fallback to standard categories
 if (empty($categoriesList)) {
     $categoriesList = [
         ['id' => 17, 'category_name' => 'Normal Cleaning'],
         ['id' => 18, 'category_name' => 'Intensive Cleaning'],
-        ['id' => 19, 'category_name' => 'Depot Cleaning'],
-        ['id' => 20, 'category_name' => 'PRT Cleaning'],
-        ['id' => 21, 'category_name' => 'Vande Bharat']
+        ['id' => 19, 'category_name' => 'Pantry Car'],
+        ['id' => 20, 'category_name' => 'Depot Cleaning'],
+        ['id' => 21, 'category_name' => 'PFTR Cleaning'],
+        ['id' => 22, 'category_name' => 'Vande Bharat']
     ];
 }
 
