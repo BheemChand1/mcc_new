@@ -518,7 +518,7 @@ include 'sidebar.php';
                                                 if ($rawTarget !== '' && is_numeric($rawTarget)) {
                                                     $targetVal = (floatval($rawTarget) == intval($rawTarget)) ? intval($rawTarget) : floatval($rawTarget);
                                                 } else {
-                                                    $targetVal = '';
+                                                    $targetVal = 0;
                                                 }
                                                 $isCoachWise = ($coachWiseMap[$catId][$tId] ?? 0) == 1;
                                             ?>
