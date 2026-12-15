@@ -80,7 +80,7 @@ try {
             `target_date` DATE NOT NULL,
             `manpower_type_id` INT(11) NOT NULL DEFAULT 0,
             `manpower_type` VARCHAR(255) NOT NULL DEFAULT '',
-            `target_qty` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+            `target_qty` DECIMAL(10,3) NOT NULL DEFAULT 0.000,
             `is_coach_wise` TINYINT(1) NOT NULL DEFAULT 0,
             `effective_from` DATE NULL,
             `effective_to` DATE NULL,
@@ -116,6 +116,10 @@ try {
     if (!in_array('effective_to', $columns)) {
         $pdo->exec("ALTER TABLE biometric_manpower_target ADD COLUMN effective_to DATE NULL AFTER effective_from");
     }
+    // Preserve three decimal places for coach-wise ratios such as 0.046.
+    try {
+        $pdo->exec("ALTER TABLE biometric_manpower_target MODIFY COLUMN target_qty DECIMAL(10,3) NOT NULL DEFAULT 0.000");
+    } catch (Throwable $e) {}
 
     // 5. Ensure unique key uq_station_date_cat_type
     try {
@@ -539,7 +543,7 @@ include 'sidebar.php';
                                                         </label>
                                                     </td>
                                                     <td style="text-align: center; vertical-align: middle;">
-                                                        <input type="number" min="0" step="0.01" 
+                                                <input type="number" min="0" step="0.001" 
                                                             name="target_qty[<?= $catId ?>][<?= $tId ?>]" 
                                                             value="<?= htmlspecialchars($targetVal) ?>" 
                                                             class="target-input" <?= !empty($isViewer) ? 'readonly' : 'required' ?> placeholder="0">
