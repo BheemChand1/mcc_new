@@ -270,16 +270,11 @@ function biometricCoachCount(PDO $pdo, string $table, int $stationId, string $da
     $key = $table . ':' . $stationId . ':' . $date;
     if (isset($cache[$key])) return $cache[$key];
     try {
-        $startDateTime = $date . ' 06:00:00';
-        $endDateTime = date('Y-m-d 07:00:00', strtotime($date . ' +1 day'));
         $stmt = $pdo->prepare("SELECT COUNT(DISTINCT token_id, coach_no) FROM {$table}
             WHERE station_id = :station_id
-              AND ((created_at IS NOT NULL AND created_at >= :start_datetime AND created_at <= :end_datetime)
-                   OR report_date = :report_date)");
+              AND report_date = :report_date");
         $stmt->execute([
             'station_id' => $stationId,
-            'start_datetime' => $startDateTime,
-            'end_datetime' => $endDateTime,
             'report_date' => $date
         ]);
         return $cache[$key] = (int)$stmt->fetchColumn();
