@@ -238,8 +238,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_target'])) {
                 // Insert updated biometric manpower targets
                 $insertStmt = $pdo->prepare("
                     INSERT INTO biometric_manpower_target 
-                    (station_id, category_id, target_date, manpower_type_id, manpower_type, target_qty, is_coach_wise, effective_from, effective_to) 
-                    VALUES (:station_id, :category_id, :target_date, :manpower_type_id, :manpower_type, :target_qty, :is_coach_wise, :effective_from, :effective_to)
+                    (station_id, category_id, target_date, manpower_type_id, manpower_type, designation_name, target_qty, is_coach_wise, effective_from, effective_to) 
+                    VALUES (:station_id, :category_id, :target_date, :manpower_type_id, :manpower_type, :designation_name, :target_qty, :is_coach_wise, :effective_from, :effective_to)
                 ");
                 
                 foreach ($categoriesList as $cat) {
@@ -256,6 +256,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_target'])) {
                             'target_date' => $targetMonthDate,
                             'manpower_type_id' => $tId,
                             'manpower_type' => $roleName,
+                            'designation_name' => $roleName,
                             'target_qty' => $qty,
                             'is_coach_wise' => $isCoachWise,
                             'effective_from' => $effectiveFromInput,
