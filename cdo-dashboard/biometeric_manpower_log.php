@@ -433,8 +433,7 @@ function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName
           <?php if (empty($isViewer)): ?>
             <a class="btn blue" href="biometric-target.php">Manpower Target</a>
           <?php endif; ?>
-          <!-- <a class="btn blue" href="biometric-penalty.php">Manpower Penalty</a>
-          <a class="btn blue" href="biometric-summary.php">Summary</a> -->
+          <a class="btn blue" href="biometric-summary.php?month=<?= urlencode(date('m', strtotime($selectedFromDate))) ?>&year=<?= urlencode(date('Y', strtotime($selectedFromDate))) ?>">Summary</a>
         </form>
 
         <div class="report-shell">
