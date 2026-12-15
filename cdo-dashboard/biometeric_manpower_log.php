@@ -447,7 +447,7 @@ function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName
 
           <!-- Depot Panel -->
           <section id="depot" class="report-panel active">
-            <?php renderReportSheets($datesInRange, $depotData['rows'], 'Manpower Report for Coaching Depot', $railwayName, $divisionName, $stationName, $contractorName, $biometricTargets, $stationId, $pdo, ['Normal Cleaning', 'Intensive Cleaning', 'Depot Cleaning'], $shiftLabels, 'Coaching Depot'); ?>
+            <?php renderReportSheets($datesInRange, $depotData['rows'], 'Manpower Report for Coaching Depot', $railwayName, $divisionName, $stationName, $contractorName, $biometricTargets, $stationId, $pdo, ['Normal Cleaning', 'Intensive Cleaning', 'Pantry Car', 'Depot Cleaning'], $shiftLabels, 'Coaching Depot'); ?>
           </section>
 
           <!-- PRT Panel -->
