@@ -244,12 +244,14 @@ $prtData = [
 $targetStmt = $pdo->prepare("SELECT t.target_date, c.category_name, t.target_qty, t.is_coach_wise
     FROM biometric_manpower_target t
     LEFT JOIN biometric_manpower_categories c ON c.id = t.category_id AND c.station_id = t.station_id
-    WHERE t.station_id = :station_id AND t.target_date BETWEEN :from_date AND :to_date");
-$targetStmt->execute(['station_id' => $stationId, 'from_date' => $selectedFromDate, 'to_date' => $selectedToDate]);
+    WHERE t.station_id = :station_id");
+$targetStmt->execute(['station_id' => $stationId]);
 $biometricTargets = [];
 foreach ($targetStmt->fetchAll(PDO::FETCH_ASSOC) as $targetRow) {
     $targetCategory = strtoupper(trim((string)$targetRow['category_name']));
-    $biometricTargets[$targetRow['target_date']][$targetCategory][] = [
+    // Targets are stored monthly against the first day of the month.
+    $targetMonthKey = date('Y-m-01', strtotime($targetRow['target_date']));
+    $biometricTargets[$targetMonthKey][$targetCategory][] = [
         'qty' => (float)$targetRow['target_qty'],
         'coach_wise' => (int)$targetRow['is_coach_wise'] === 1
     ];
@@ -313,7 +315,8 @@ function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName
         }
         $sheetPresent = count($sheetEmployees);
         $targetManpower = 0;
-        $categoryTargets = $biometricTargets[$sheetDate][strtoupper($targetCategory)] ?? [];
+        $sheetMonthKey = date('Y-m-01', strtotime($sheetDate));
+        $categoryTargets = $biometricTargets[$sheetMonthKey][strtoupper($targetCategory)] ?? [];
         $coachTable = biometricCoachTable($targetCategory);
         $coachCount = $coachTable ? biometricCoachCount($pdo, $coachTable, $stationId, $sheetDate) : 0;
         foreach ($categoryTargets as $target) {
