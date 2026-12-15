@@ -355,7 +355,7 @@ function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName
                       $shiftRows = array_filter($sheetRows, function($r) use ($s) { return $r['shift'] === $s; });
                   ?>
                     <tr class="shift-row">
-                      <td colspan="5"><?= $shiftLabels[$s] ?> &mdash; (<?= count($shiftRows) ?> Present)</td>
+                      <td colspan="5"><?= $shiftLabels[$s] ?></td>
                     </tr>
                     <?php if (empty($shiftRows)): ?>
                       <tr><td colspan="5" style="color:#888; font-style:italic;">No records for Shift <?= $s ?></td></tr>
@@ -433,7 +433,6 @@ function renderReportSheets($datesInRange, $dataRows, $reportTitle, $railwayName
           <?php if (empty($isViewer)): ?>
             <a class="btn blue" href="biometric-target.php">Manpower Target</a>
           <?php endif; ?>
-          <a class="btn blue" href="biometric-summary.php?month=<?= urlencode(date('m', strtotime($selectedFromDate))) ?>&year=<?= urlencode(date('Y', strtotime($selectedFromDate))) ?>">Summary</a>
         </form>
 
         <div class="report-shell">
