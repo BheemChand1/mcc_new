@@ -280,6 +280,7 @@ $subreport_names['cleanliness.php'] = $subreport_names['cleanliness.php'] ?? $su
 $subreport_names['photo-report.php'] = $subreport_names['photo-report.php'] ?? $subreport_names[21] ?? 'Photo Report (Before/After)';
 $subreport_names['biometeric_manpower_log.php'] = $subreport_names['biometeric_manpower_log.php'] ?? $subreport_names[26] ?? 'Bio Metric';
 $subreport_names['photo_attendance.php'] = $subreport_names['photo_attendance.php'] ?? 'Photo Attendance';
+$subreport_names['photo-attendance-summary.php'] = $subreport_names['photo-attendance-summary.php'] ?? 'Photo Attendance Summary';
 
 // Active flags (ONLY Sheet Entry / Viewing pages)
 $has_normal_audit = in_array('normal-report.php', $active_subreport_urls);
@@ -649,7 +650,7 @@ $has_photo_report = (in_array('photo_reports', $active_app_keys) || in_array(10,
         <!-- Attendance Dropdown -->
         <?php if ($has_manpower): ?>
         <?php 
-        $attendancePages = ['man-power-log.php', 'biometeric_manpower_log.php', 'photo_attendance.php'];
+        $attendancePages = ['man-power-log.php', 'biometeric_manpower_log.php', 'photo_attendance.php', 'photo-attendance-summary.php'];
         $isAttendanceActive = in_array($currentPage, $attendancePages);
         ?>
         <li class="nav-item <?= $isAttendanceActive ? 'menu-open' : '' ?>">
