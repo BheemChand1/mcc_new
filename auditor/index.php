@@ -17,6 +17,7 @@ if ($rangeStart > $rangeEnd) {
 
 // 1. Fetch active reports for current station to show assigned modules
 $activeReports = [];
+$activeSubreportUrls = [];
 try {
     $stmtRep = $pdo->prepare("
         SELECT r.report_id, r.report_name, r.app_key 
@@ -26,6 +27,11 @@ try {
     ");
     $stmtRep->execute(['sid' => $stationId]);
     $activeReports = $stmtRep->fetchAll(PDO::FETCH_ASSOC);
+    $reportIds = array_map('intval', array_column($activeReports, 'report_id'));
+    if (!empty($reportIds)) {
+        $subStmt = $pdo->query("SELECT report_url FROM mcc_subreports WHERE report_id IN (" . implode(',', $reportIds) . ") AND status = 'Active'");
+        $activeSubreportUrls = $subStmt->fetchAll(PDO::FETCH_COLUMN);
+    }
 } catch (Exception $e) {}
 
 // Module metadata configuration for Auditor Dashboard cards
@@ -123,6 +129,7 @@ $moduleConfig = [
         'sub_sheets' => [
             ['name' => 'Man Power Log', 'url' => 'man-power-log.php'],
             ['name' => 'Biometric Log', 'url' => 'biometeric_manpower_log.php'],
+            ['name' => 'Photo Attendance', 'url' => 'photo_attendance.php'],
         ]
     ],
     'cleanliness_modules' => [
@@ -502,6 +509,12 @@ include 'sidebar.php';
                 'sheet_url' => 'normal-report.php',
                 'sub_sheets' => []
             ];
+            // Only show the subreports actually assigned to this station.
+            if ($key === 'attendance_manpower') {
+                $cfg['sub_sheets'] = array_values(array_filter($cfg['sub_sheets'], function ($sub) use ($activeSubreportUrls) {
+                    return in_array($sub['url'], $activeSubreportUrls, true);
+                }));
+            }
           ?>
           <div class="col-md-6 col-lg-4 col-xl-3">
             <div class="card auditor-card h-100 border-0 shadow-sm">
