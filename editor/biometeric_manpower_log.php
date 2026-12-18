@@ -535,7 +535,7 @@ include 'sidebar.php';
                       </td>
                       <td class="text-center">
                         <?php if ($outRow): ?>
-                          <div class="fw-bold text-warning"><?= date('h:i:s A', strtotime($outRow['punch_time'])) ?></div>
+                          <div class="fw-bold text-success"><?= date('h:i:s A', strtotime($outRow['punch_time'])) ?></div>
                           <div class="small text-muted"><?= date('d-M-Y', strtotime($outRow['punch_time'])) ?></div>
                         <?php else: ?>
                           <span class="badge bg-secondary-subtle text-secondary">Pending</span>
