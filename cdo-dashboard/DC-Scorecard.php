@@ -113,6 +113,7 @@ if ($isFallback) {
             'report_date' => $reportDate,
             'reports_map' => $reportsMap,
             'average_score' => $averageScore,
+            'auditor_name' => $auditorName,
             'auditor_signature' => $auditorSig,
             'is_fallback' => false,
             'isApproved' => !empty($reportRows) ? (int)($reportRows[0]['isApproved'] ?? 0) : 0
@@ -339,6 +340,9 @@ include 'sidebar.php';
                                         <img src="uploads/signatures/<?= htmlspecialchars($sheet['auditor_signature']) ?>" alt="Authorized Sign">
                                     <?php endif; ?>
                                 </div>
+                                <?php if (!empty($sheet['auditor_name'])): ?>
+                                    <div style="font-weight: 600; margin-top: 4px;"><?= htmlspecialchars($sheet['auditor_name']) ?></div>
+                                <?php endif; ?>
                                 <div class="signature-line">Authorized Railway personnel</div>
                             </div>
                         </div>
