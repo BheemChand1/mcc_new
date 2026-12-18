@@ -264,6 +264,7 @@ include 'sidebar.php';
                                 </div>
                                 <div>
                                     <strong>Contractor:</strong> <?= htmlspecialchars($contractorName) ?> &nbsp;|&nbsp;
+                                    <strong>Auditor:</strong> <?= htmlspecialchars($sheet['auditor_name'] ?: '-') ?> &nbsp;|&nbsp;
                                     <strong>Avg. Score:</strong> <span style="color: #15803d; font-weight: 700;"><?= htmlspecialchars($sheet['average_score']) ?>%</span>
                                 </div>
                             </div>
@@ -340,9 +341,6 @@ include 'sidebar.php';
                                         <img src="uploads/signatures/<?= htmlspecialchars($sheet['auditor_signature']) ?>" alt="Authorized Sign">
                                     <?php endif; ?>
                                 </div>
-                                <?php if (!empty($sheet['auditor_name'])): ?>
-                                    <div style="font-weight: 600; margin-top: 4px;"><?= htmlspecialchars($sheet['auditor_name']) ?></div>
-                                <?php endif; ?>
                                 <div class="signature-line">Authorized Railway personnel</div>
                             </div>
                         </div>
