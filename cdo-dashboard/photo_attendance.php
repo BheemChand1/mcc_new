@@ -103,11 +103,24 @@ foreach ($attendanceLogs as $row) {
 // Fixed Shifts list
 $allShifts = ['Shift 1', 'Shift 2', 'Shift 3'];
 
-// Get Distinct Processes for filter dropdown
-$procStmt = $pdo->query("SELECT DISTINCT process FROM mcc_photo_attendance WHERE process IS NOT NULL AND process != '' ORDER BY process ASC");
-$allProcesses = $procStmt->fetchAll(PDO::FETCH_COLUMN);
-if (empty($allProcesses)) {
-    $allProcesses = ['Normal Cleaning', 'Pit Cleaning', 'Intensive Cleaning', 'Platform Return Cleaning'];
+// Get all configured processes for this station.
+// The process master is photo_attendace_proccess; using mcc_photo_attendance here
+// hides processes that have not yet been used in an attendance record.
+try {
+    $procStmt = $pdo->prepare(" 
+        SELECT DISTINCT process_name
+        FROM photo_attendace_proccess
+        WHERE station_id = :station_id
+          AND status = 'Active'
+          AND process_name IS NOT NULL
+          AND process_name != ''
+        ORDER BY id ASC
+    ");
+    $procStmt->execute(['station_id' => $stationId]);
+    $allProcesses = $procStmt->fetchAll(PDO::FETCH_COLUMN);
+} catch (PDOException $e) {
+    // Keep the report usable if an older installation does not have the process master.
+    $allProcesses = [];
 }
 
 // ----------------------------------------------------
